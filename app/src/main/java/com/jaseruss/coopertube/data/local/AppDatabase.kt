@@ -1,0 +1,21 @@
+package com.jaseruss.coopertube.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [WhitelistedChannel::class, WhitelistedVideo::class, GitHubWhitelistEntry::class],
+    version = 1,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun channelDao(): ChannelDao
+    abstract fun videoDao(): VideoDao
+    abstract fun gitHubWhitelistDao(): GitHubWhitelistDao
+
+    companion object {
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "coopertube.db").build()
+    }
+}

@@ -1,0 +1,131 @@
+package com.jaseruss.coopertube.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.jaseruss.coopertube.data.local.AppDatabase
+import com.jaseruss.coopertube.data.local.GitHubWhitelistEntry
+import com.jaseruss.coopertube.data.local.VideoSource
+import com.jaseruss.coopertube.data.local.WhitelistType
+import com.jaseruss.coopertube.data.local.WhitelistedChannel
+import com.jaseruss.coopertube.data.local.WhitelistedVideo
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class WhitelistRepositoryTest {
+    private lateinit var db: AppDatabase
+    private lateinit var repository: WhitelistRepository
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).build()
+        repository = WhitelistRepository(db.channelDao(), db.videoDao(), db.gitHubWhitelistDao())
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun channel(id: String = "channel", enabled: Boolean = true) =
+        WhitelistedChannel(id, null, "Title", null, enabled, addedAt = 1)
+
+    private fun video(
+        id: String = "video",
+        source: VideoSource = VideoSource.MANUAL,
+        channelId: String? = null,
+        enabled: Boolean = true,
+    ) = WhitelistedVideo(id, channelId, "Title", null, null, null, addedAt = 1, source, enabled)
+
+    private suspend fun gitHub(vararg entries: Pair<WhitelistType, String>) =
+        db.gitHubWhitelistDao().replaceAll(entries.map { GitHubWhitelistEntry(it.first, it.second, null) })
+
+    @Test
+    fun `an unknown video is blocked`() = runTest {
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a video added by hand is allowed only while enabled`() = runTest {
+        db.videoDao().upsert(video())
+        assertTrue(repository.isVideoAllowed("video"))
+        db.videoDao().setEnabled("video", false)
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a synced video is allowed only while its channel is enabled`() = runTest {
+        db.channelDao().upsert(channel())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        assertTrue(repository.isVideoAllowed("video"))
+        db.channelDao().setEnabled("channel", false)
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a synced video is blocked once its channel is deleted`() = runTest {
+        db.channelDao().upsert(channel())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        db.channelDao().delete("channel")
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a video on the GitHub list is allowed even if disabled locally`() = runTest {
+        db.videoDao().upsert(video(enabled = false))
+        gitHub(WhitelistType.VIDEO to "video")
+        assertTrue(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a video from a channel on the GitHub list is allowed`() = runTest {
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        gitHub(WhitelistType.CHANNEL to "channel")
+        assertTrue(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `a channel ID on the GitHub list does not allow a video with the same ID`() = runTest {
+        gitHub(WhitelistType.CHANNEL to "video")
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `an entry removed from GitHub is blocked after the next sync`() = runTest {
+        gitHub(WhitelistType.VIDEO to "video")
+        gitHub(WhitelistType.VIDEO to "other")
+        assertFalse(repository.isVideoAllowed("video"))
+        assertTrue(repository.isVideoAllowed("other"))
+    }
+
+    @Test
+    fun `a channel sync keeps a video that was added by hand`() = runTest {
+        db.videoDao().upsert(video())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        assertTrue(repository.isVideoAllowed("video"))
+        assertEquals(VideoSource.MANUAL, db.videoDao().getVideo("video")?.source)
+    }
+
+    @Test
+    fun `counts combine both lists without counting an entry twice`() = runTest {
+        db.channelDao().upsert(channel("local"))
+        db.channelDao().upsert(channel("both"))
+        db.channelDao().upsert(channel("disabled", enabled = false))
+        db.videoDao().upsert(video())
+        gitHub(
+            WhitelistType.CHANNEL to "both",
+            WhitelistType.CHANNEL to "github",
+            WhitelistType.VIDEO to "video",
+        )
+        assertEquals(WhitelistCounts(channels = 3, videos = 1), repository.counts.first())
+    }
+}

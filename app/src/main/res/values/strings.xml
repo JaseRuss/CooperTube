@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CooperTube</string>
+    <string name="home_empty_title">Nothing to watch yet</string>
+    <string name="home_empty_body">Videos show up here once a channel or video is on the whitelist.</string>
+    <string name="home_whitelist_count">Channels on the whitelist: %1$d\nVideos on the whitelist: %2$d</string>
+</resources>
