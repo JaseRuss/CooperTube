@@ -1,4 +1,4 @@
-# Whitelist Tube
+# CooperTube
 
 An Android YouTube player that only plays videos and channels on a whitelist. No feeds, no recommendations.
 

@@ -1,4 +1,7 @@
 {
-  "channels": [],
+  "channels": [
+    { "id": "UCfpCQ89W9wjkHc8J_6eTbBg", "title": "Outdoor Boys" },
+    { "id": "UCiLW00N3_Qe5yazpDk8xxjA", "title": "Outdoor Tom" }
+  ],
   "videos": []
 }
