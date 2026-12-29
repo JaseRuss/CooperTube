@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -202,8 +201,10 @@ private fun PlayerOverlay(
 ) {
     var showControls by remember { mutableStateOf(true) }
     var touches by remember { mutableStateOf(0) }
-    LaunchedEffect(showControls, controller.isPlaying, touches) {
-        if (showControls && controller.isPlaying) {
+    // Dragging the slider or choosing a speed can take a while, and the controls have to stay for it
+    var isBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(showControls, controller.isPlaying, touches, isBusy) {
+        if (showControls && controller.isPlaying && !isBusy) {
             delay(CONTROLS_VISIBLE_MS)
             showControls = false
         }
@@ -220,6 +221,7 @@ private fun PlayerOverlay(
                 Text(errorText(error), color = Color.White, textAlign = TextAlign.Center)
                 EndButtons(controller = null, next, onPlay)
             }
+            !controller.isReady -> Cover(videoId) { WaitingForPlayer() }
             controller.state == PlayerState.ENDED -> Cover(videoId) {
                 EndButtons(controller, next, onPlay)
             }
@@ -232,10 +234,10 @@ private fun PlayerOverlay(
         val isFinished = error != null || controller.state == PlayerState.ENDED
         if (showControls || !controller.isPlaying) {
             TopControls(title, onBack, Modifier.align(Alignment.TopStart))
-            if (!isFinished) {
+            if (!isFinished && controller.isReady) {
                 CentreControls(controller, { touches++ }, Modifier.align(Alignment.Center))
                 BottomControls(
-                    controller, isFullscreen, onToggleFullscreen, { touches++ },
+                    controller, isFullscreen, onToggleFullscreen, { isBusy = it },
                     Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -259,6 +261,17 @@ private fun Cover(videoId: String, content: @Composable () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { content() }
     }
+}
+
+@Composable
+private fun WaitingForPlayer() {
+    var isSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SLOW_START_MS)
+        isSlow = true
+    }
+    CircularProgressIndicator(color = Color.White)
+    if (isSlow) Text(stringResource(R.string.player_waiting), color = Color.White, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -325,7 +338,7 @@ private fun BottomControls(
     controller: PlayerController,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
-    onTouch: () -> Unit,
+    onBusyChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     // While dragging, the slider follows the finger instead of the video
@@ -340,16 +353,17 @@ private fun BottomControls(
         Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.labelMedium)
         Slider(
             value = position.coerceIn(0f, controller.duration.coerceAtLeast(1f)),
-            onValueChange = { onTouch(); dragged = it },
+            onValueChange = { onBusyChange(true); dragged = it },
             onValueChangeFinished = {
                 dragged?.let(controller::seekTo)
                 dragged = null
+                onBusyChange(false)
             },
             valueRange = 0f..controller.duration.coerceAtLeast(1f),
             modifier = Modifier.weight(1f),
         )
         Text(formatTime(controller.duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        SpeedMenu(controller, onTouch)
+        SpeedMenu(controller, onBusyChange)
         IconButton(onClick = onToggleFullscreen) {
             Icon(
                 painterResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
@@ -361,19 +375,23 @@ private fun BottomControls(
 }
 
 @Composable
-private fun SpeedMenu(controller: PlayerController, onTouch: () -> Unit) {
+private fun SpeedMenu(controller: PlayerController, onBusyChange: (Boolean) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
+    fun setOpen(open: Boolean) {
+        isOpen = open
+        onBusyChange(open)
+    }
     Box {
-        TextButton(onClick = { onTouch(); isOpen = true }) {
+        TextButton(onClick = { setOpen(true) }) {
             Text(SPEEDS.getValue(controller.rate), color = Color.White)
         }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(expanded = isOpen, onDismissRequest = { setOpen(false) }) {
             SPEEDS.forEach { (rate, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
                     onClick = {
                         controller.changeRate(rate)
-                        isOpen = false
+                        setOpen(false)
                     },
                 )
             }
@@ -423,6 +441,7 @@ internal fun formatTime(seconds: Float): String {
 
 private val SCRIM = Color.Black.copy(alpha = 0.55f)
 private const val CONTROLS_VISIBLE_MS = 3_500L
+private const val SLOW_START_MS = 6_000L
 
 private val SPEEDS = mapOf(
     PlaybackRate.RATE_0_5 to "0.5×",

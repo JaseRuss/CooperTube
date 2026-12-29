@@ -8,6 +8,7 @@ import com.jaseruss.coopertube.data.local.VideoSource
 import com.jaseruss.coopertube.data.local.WhitelistType
 import com.jaseruss.coopertube.data.local.WhitelistedChannel
 import com.jaseruss.coopertube.data.local.WhitelistedVideo
+import com.jaseruss.coopertube.data.remote.VideoInfo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -149,5 +150,39 @@ class WhitelistRepositoryTest {
         val shown = videos.map { it.videoId }.filter { repository.playableVideo(it) != null }.toSet()
         assertEquals(setOf("manual", "manualOffButChannelOn", "fromOn", "fromGitHub", "single"), allowed)
         assertEquals(allowed, shown)
+    }
+
+    @Test
+    fun `adding and removing a single video`() = runTest {
+        repository.addVideo("video", VideoInfo("Title", "Channel", null))
+        assertTrue(repository.isVideoAllowed("video"))
+        repository.removeVideo("video")
+        assertFalse(repository.isVideoAllowed("video"))
+        assertEquals(null, db.videoDao().getVideo("video"))
+    }
+
+    @Test
+    fun `removing a single video leaves it in its whitelisted channel`() = runTest {
+        db.channelDao().upsert(channel())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        repository.addVideo("video", VideoInfo("Title", "Channel", null))
+        assertEquals(listOf("video"), repository.videoRows.first().map { it.id })
+        repository.removeVideo("video")
+        assertTrue(repository.videoRows.first().isEmpty())
+        assertTrue(repository.isVideoAllowed("video"))
+        repository.removeChannel("channel")
+        assertFalse(repository.isVideoAllowed("video"))
+    }
+
+    @Test
+    fun `the whitelist page marks where each channel comes from`() = runTest {
+        db.channelDao().upsert(channel("local", enabled = false))
+        db.channelDao().upsert(channel("both"))
+        gitHub(WhitelistType.CHANNEL to "both", WhitelistType.CHANNEL to "github")
+        val rows = repository.channelRows.first().associateBy { it.id }
+        assertEquals(setOf("local", "both", "github"), rows.keys)
+        assertEquals(WhitelistRow("local", "Title", isLocal = true, isOnGitHub = false, isEnabled = false), rows["local"])
+        assertEquals(WhitelistRow("both", "Title", isLocal = true, isOnGitHub = true, isEnabled = true), rows["both"])
+        assertEquals(WhitelistRow("github", "github", isLocal = false, isOnGitHub = true, isEnabled = true), rows["github"])
     }
 }

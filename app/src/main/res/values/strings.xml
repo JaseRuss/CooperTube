@@ -14,6 +14,7 @@
     <string name="home_sync_problem">Some videos couldn\'t be updated. An adult can check the whitelist page for details.</string>
     <string name="video_untitled">Untitled video</string>
 
+    <string name="player_waiting">Can\'t reach YouTube. The video starts when the internet is back.</string>
     <string name="player_blocked">This video isn\'t on the whitelist.</string>
     <string name="player_error">This video can\'t be played here.</string>
     <string name="player_error_network">The video couldn\'t load. Check the internet connection.</string>
@@ -27,4 +28,49 @@
     <string name="player_replay">Watch again</string>
     <string name="player_next">Next video</string>
     <string name="player_more">More to watch</string>
+
+    <string name="pin_label">PIN</string>
+    <string name="pin_new">PIN (4 to 6 digits)</string>
+    <string name="pin_repeat">Same PIN again</string>
+    <string name="pin_different">The two PINs are different</string>
+    <string name="pin_save">Save PIN</string>
+    <string name="pin_change">Change PIN</string>
+    <string name="pin_changed">The new PIN is saved.</string>
+    <string name="pin_ask_title">For adults</string>
+    <string name="pin_open">Open</string>
+    <string name="pin_wrong">That PIN is wrong</string>
+    <string name="pin_locked">Too many wrong tries. Try again in %1$d seconds.</string>
+
+    <string name="setup_title">Set a PIN</string>
+    <string name="setup_body">An adult should do this step. The PIN protects the whitelist, so only you can change what can be watched. It can\'t be recovered: if you forget it, you have to clear the app\'s data and start again.</string>
+    <string name="setup_done">Start watching</string>
+    <string name="pinning_title">Keep the device in this app</string>
+    <string name="pinning_body">Android can pin an app so that leaving it needs the device\'s own PIN.\n\n1. Open the device\'s Settings and search for \u201cpin\u201d. The setting is called App pinning, Screen pinning or Pin windows.\n2. Turn it on, along with the option to ask for the PIN before unpinning.\n3. Open the recent apps view, tap the CooperTube icon and choose Pin.</string>
+
+    <string name="manage_title">Whitelist</string>
+    <string name="manage_add">Add a channel or video</string>
+    <string name="manage_add_hint">YouTube link or @handle</string>
+    <string name="manage_look_up">Look up</string>
+    <string name="manage_add_confirm">Add to whitelist</string>
+    <string name="manage_found_channel">Channel. All of its videos can be watched.</string>
+    <string name="manage_found_video">Video from %1$s</string>
+    <string name="manage_not_a_link">That isn\'t a link to a YouTube video or channel</string>
+    <string name="manage_not_found">YouTube has no such video or channel, or it can\'t be played outside YouTube</string>
+    <string name="manage_offline">Couldn\'t reach YouTube. Check the internet connection.</string>
+    <string name="manage_channels">Channels</string>
+    <string name="manage_no_channels">No channels yet.</string>
+    <string name="manage_videos">Single videos</string>
+    <string name="manage_no_videos">No single videos yet.</string>
+    <string name="manage_on_device">Added on this device</string>
+    <string name="manage_on_github">From GitHub. Remove it there to block it.</string>
+    <string name="manage_on_both">Added here and on GitHub, so it stays on until it is removed from both</string>
+    <string name="manage_remove">Remove %1$s</string>
+    <string name="manage_github">GitHub list</string>
+    <string name="manage_github_url">Address of whitelist.json</string>
+    <string name="manage_github_hint">Leave this empty to use only the list on this device</string>
+    <string name="manage_save">Save</string>
+    <string name="manage_sync_now">Sync now</string>
+    <string name="manage_last_synced">Last synced %1$s</string>
+    <string name="manage_never_synced">Not synced yet</string>
+    <string name="manage_security">Security</string>
 </resources>

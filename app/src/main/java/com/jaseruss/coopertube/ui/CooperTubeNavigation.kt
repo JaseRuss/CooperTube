@@ -1,25 +1,79 @@
 package com.jaseruss.coopertube.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.jaseruss.coopertube.CooperTubeApp
 import com.jaseruss.coopertube.ui.home.HomeScreen
 import com.jaseruss.coopertube.ui.home.HomeViewModel
+import com.jaseruss.coopertube.ui.manage.ManageScreen
+import com.jaseruss.coopertube.ui.manage.ManageViewModel
 import com.jaseruss.coopertube.ui.player.PlayerScreen
 import com.jaseruss.coopertube.ui.player.PlayerViewModel
+import com.jaseruss.coopertube.ui.setup.PinDialog
+import com.jaseruss.coopertube.ui.setup.SetupScreen
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun CooperTubeNavigation() {
+    val container = (LocalContext.current.applicationContext as CooperTubeApp).container
+    val pinGate = container.pinGate
+    val startDestination by produceState<String?>(null) {
+        value = if (container.settings.settings.first().isSetupComplete) "home" else "setup"
+    }
     val navController = rememberNavController()
-    NavHost(navController, startDestination = "home") {
+
+    NavHost(navController, startDestination = startDestination ?: return) {
+        composable("setup") {
+            SetupScreen(pinGate, onDone = {
+                navController.navigate("home") { popUpTo("setup") { inclusive = true } }
+            })
+        }
         composable("home") {
+            var isAskingPin by remember { mutableStateOf(false) }
             HomeScreen(
                 viewModel = viewModel(factory = HomeViewModel.Factory),
                 onPlay = { navController.navigate("player/$it") },
-                onManage = {},
+                onManage = { isAskingPin = true },
             )
+            if (isAskingPin) {
+                PinDialog(
+                    pinGate = pinGate,
+                    onUnlocked = {
+                        isAskingPin = false
+                        navController.navigate("manage")
+                    },
+                    onDismiss = { isAskingPin = false },
+                )
+            }
+        }
+        composable("manage") {
+            fun leave() {
+                pinGate.lock()
+                navController.popBackStack("home", inclusive = false)
+            }
+            // Android can bring this page back after closing the app, and then it has to be locked
+            var isUnlocked by remember { mutableStateOf(pinGate.isUnlocked) }
+            LifecycleStartEffect(Unit) {
+                pinGate.onAppReturned()
+                isUnlocked = pinGate.isUnlocked
+                onStopOrDispose { pinGate.onAppLeft() }
+            }
+            if (isUnlocked) {
+                ManageScreen(viewModel(factory = ManageViewModel.Factory), onBack = ::leave)
+            } else {
+                LaunchedEffect(Unit) { leave() }
+            }
         }
         composable("player/{videoId}") { entry ->
             val videoId = checkNotNull(entry.arguments?.getString("videoId"))

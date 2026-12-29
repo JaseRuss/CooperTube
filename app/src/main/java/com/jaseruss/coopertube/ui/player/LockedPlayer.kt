@@ -32,6 +32,9 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 class PlayerController(private val videoId: String) : AbstractYouTubePlayerListener() {
     private var player: YouTubePlayer? = null
 
+    /** Stays false without internet. The player keeps trying and gets ready once it is back. */
+    var isReady by mutableStateOf(false)
+        private set
     var state by mutableStateOf(PlayerState.UNKNOWN)
         private set
     var error by mutableStateOf<PlayerError?>(null)
@@ -67,6 +70,7 @@ class PlayerController(private val videoId: String) : AbstractYouTubePlayerListe
 
     override fun onReady(youTubePlayer: YouTubePlayer) {
         player = youTubePlayer
+        isReady = true
         youTubePlayer.loadVideo(videoId, 0f)
     }
 
@@ -120,7 +124,14 @@ private fun createPlayerView(context: Context, controller: PlayerController) =
         enableAutomaticInitialization = false
         val options = IFramePlayerOptions.Builder(context).controls(0).rel(0).build()
         initialize(controller, true, options)
-        descendants.filterIsInstance<WebView>().forEach { it.webViewClient = StayOnPageClient }
+        val webView = descendants.filterIsInstance<WebView>().first()
+        webView.webViewClient = StayOnPageClient
+        addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
+            // The player turns captions on by itself, and its button for them is hidden
+            override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerState) {
+                if (state == PlayerState.PLAYING) webView.evaluateJavascript("player.unloadModule('captions')", null)
+            }
+        })
     }
 
 /** Without this, a link that opened inside the player would launch the YouTube app or a browser. */

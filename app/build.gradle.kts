@@ -17,6 +17,13 @@ android {
         versionName = "0.1.0"
     }
 
+    buildTypes {
+        release {
+            // Prototype only: signed with this PC's debug key, so updates have to be built here too.
+            // Moving to a proper key later means uninstalling the app first.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

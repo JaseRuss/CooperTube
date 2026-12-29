@@ -1,6 +1,7 @@
 package com.jaseruss.coopertube
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.preferences.preferencesDataStore
 import com.jaseruss.coopertube.data.local.AppDatabase
 import com.jaseruss.coopertube.data.local.SettingsDataStore
@@ -12,6 +13,7 @@ import com.jaseruss.coopertube.data.remote.YouTubeMetadataProvider
 import com.jaseruss.coopertube.data.repository.ChannelSyncer
 import com.jaseruss.coopertube.data.repository.SyncManager
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
+import com.jaseruss.coopertube.data.security.PinGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +31,8 @@ class AppContainer(context: Context) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val settings by lazy { SettingsDataStore(appContext.settingsDataStore) }
+
+    val pinGate by lazy { PinGate(settings, now = SystemClock::elapsedRealtime) }
 
     val whitelistRepository by lazy {
         WhitelistRepository(database.channelDao(), database.videoDao(), database.gitHubWhitelistDao())
