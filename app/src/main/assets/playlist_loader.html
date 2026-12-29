@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head><meta name="referrer" content="strict-origin-when-cross-origin"></head>
+<body>
+<script>
+  // Lists the video IDs in YouTube playlists, using the official player and never playing anything.
+  // A new player is used for each playlist, because a reused one can return the previous list.
+  var MAX_PLAYERS = 4, CHECK_MS = 500, EMPTY_AFTER_CHECKS = 16, TIMEOUT_MS = 30000;
+  var results = {}, queue = [], running = 0, apiReady = false;
+
+  function onYouTubeIframeAPIReady() { apiReady = true; next(); }
+
+  function start(playlistIds) { queue = queue.concat(playlistIds); next(); }
+
+  function next() {
+    while (apiReady && running < MAX_PLAYERS && queue.length) { running++; load(queue.shift()); }
+  }
+
+  function load(playlistId) {
+    var holder = document.createElement('div');
+    document.body.appendChild(holder);
+    var done = false, checks = 0, timer = null, player = null;
+
+    function finish(status, ids) {
+      if (done) return;
+      done = true;
+      clearInterval(timer);
+      results[playlistId] = { status: status, ids: ids };
+      try { player.destroy(); } catch (e) {}
+      running--;
+      next();
+    }
+
+    setTimeout(function () { finish('timeout', []); }, TIMEOUT_MS);
+    player = new YT.Player(holder, {
+      width: 320, height: 200,
+      playerVars: { controls: 0, rel: 0, origin: location.origin },
+      events: {
+        onReady: function () {
+          player.cuePlaylist({ listType: 'playlist', list: playlistId });
+          timer = setInterval(function () {
+            var ids = player.getPlaylist();
+            if (ids && ids.length) finish('ok', ids.slice());
+            else if (++checks >= EMPTY_AFTER_CHECKS) finish('empty', []);
+          }, CHECK_MS);
+        },
+        onError: function () { finish('empty', []); }
+      }
+    });
+  }
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

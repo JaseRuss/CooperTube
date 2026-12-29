@@ -116,16 +116,38 @@ class WhitelistRepositoryTest {
     }
 
     @Test
-    fun `counts combine both lists without counting an entry twice`() = runTest {
+    fun `the channel list combines both lists without showing one twice`() = runTest {
         db.channelDao().upsert(channel("local"))
         db.channelDao().upsert(channel("both"))
         db.channelDao().upsert(channel("disabled", enabled = false))
-        db.videoDao().upsert(video())
-        gitHub(
-            WhitelistType.CHANNEL to "both",
-            WhitelistType.CHANNEL to "github",
-            WhitelistType.VIDEO to "video",
+        gitHub(WhitelistType.CHANNEL to "both", WhitelistType.CHANNEL to "github", WhitelistType.VIDEO to "video")
+        assertEquals(
+            setOf("local", "both", "github"),
+            repository.channels.first().map { it.channelId }.toSet(),
         )
-        assertEquals(WhitelistCounts(channels = 3, videos = 1), repository.counts.first())
+        assertEquals(3, repository.channels.first().size)
+    }
+
+    @Test
+    fun `the screens show exactly the videos that are allowed to play`() = runTest {
+        db.channelDao().upsert(channel("on"))
+        db.channelDao().upsert(channel("off", enabled = false))
+        gitHub(WhitelistType.CHANNEL to "github", WhitelistType.VIDEO to "single")
+        val videos = listOf(
+            video("manual"),
+            video("manualOff", enabled = false),
+            video("manualOffButChannelOn", channelId = "on", enabled = false),
+            video("fromOn", VideoSource.CHANNEL_SYNC, "on"),
+            video("fromOff", VideoSource.CHANNEL_SYNC, "off"),
+            video("fromGitHub", VideoSource.CHANNEL_SYNC, "github"),
+            video("fromRemoved", VideoSource.CHANNEL_SYNC, "removed"),
+            video("single", VideoSource.CHANNEL_SYNC),
+            video("noLongerListed", VideoSource.CHANNEL_SYNC),
+        )
+        videos.forEach { db.videoDao().upsert(it) }
+        val allowed = videos.map { it.videoId }.filter { repository.isVideoAllowed(it) }.toSet()
+        val shown = videos.map { it.videoId }.filter { repository.playableVideo(it) != null }.toSet()
+        assertEquals(setOf("manual", "manualOffButChannelOn", "fromOn", "fromGitHub", "single"), allowed)
+        assertEquals(allowed, shown)
     }
 }

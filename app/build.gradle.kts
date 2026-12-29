@@ -29,6 +29,8 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Uses the same SQLite as a real device. On Windows, Robolectric defaults to an older imitation.
+        unitTests.all { it.systemProperty("robolectric.sqliteMode", "NATIVE") }
     }
 }
 
@@ -50,6 +52,11 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.material.icons)
+    implementation(libs.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.youtube.player)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

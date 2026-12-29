@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "ff947f1c3b464d2f5709e84dcb20dd76",
+    "identityHash": "520c4ea89db6e77bd38027d57da9bcd3",
     "entities": [
       {
         "tableName": "whitelisted_channels",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`channelId` TEXT NOT NULL, `handle` TEXT, `title` TEXT NOT NULL, `thumbnailUrl` TEXT, `enabled` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `lastSyncedAt` INTEGER, PRIMARY KEY(`channelId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`channelId` TEXT NOT NULL, `handle` TEXT, `title` TEXT NOT NULL, `thumbnailUrl` TEXT, `enabled` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`channelId`))",
         "fields": [
           {
             "fieldPath": "channelId",
@@ -43,12 +43,6 @@
             "columnName": "addedAt",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedAt",
-            "columnName": "lastSyncedAt",
-            "affinity": "INTEGER",
-            "notNull": false
           }
         ],
         "primaryKey": {
@@ -176,12 +170,55 @@
         },
         "indices": [],
         "foreignKeys": []
+      },
+      {
+        "tableName": "channel_details",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`channelId` TEXT NOT NULL, `title` TEXT NOT NULL, `thumbnailUrl` TEXT, `lastFullPullAt` INTEGER, PRIMARY KEY(`channelId`))",
+        "fields": [
+          {
+            "fieldPath": "channelId",
+            "columnName": "channelId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "thumbnailUrl",
+            "columnName": "thumbnailUrl",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "lastFullPullAt",
+            "columnName": "lastFullPullAt",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "channelId"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
       }
     ],
-    "views": [],
+    "views": [
+      {
+        "viewName": "playable_videos",
+        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT videoId, channelId, title, channelTitle, publishedAt, channelOrder, addedAt, source\n        FROM whitelisted_videos\n        WHERE (source = 'MANUAL' AND enabled = 1)\n            OR videoId IN (SELECT youtubeId FROM github_whitelist WHERE type = 'VIDEO')\n            OR channelId IN (SELECT channelId FROM whitelisted_channels WHERE enabled = 1)\n            OR channelId IN (SELECT youtubeId FROM github_whitelist WHERE type = 'CHANNEL')"
+      }
+    ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ff947f1c3b464d2f5709e84dcb20dd76')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '520c4ea89db6e77bd38027d57da9bcd3')"
     ]
   }
 }

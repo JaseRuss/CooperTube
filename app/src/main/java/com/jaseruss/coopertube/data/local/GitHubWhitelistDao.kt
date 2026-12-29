@@ -18,6 +18,9 @@ interface GitHubWhitelistDao {
     @Query("SELECT EXISTS(SELECT 1 FROM github_whitelist WHERE type = 'CHANNEL' AND youtubeId = :channelId)")
     suspend fun hasChannel(channelId: String): Boolean
 
+    @Query("SELECT * FROM github_whitelist WHERE type = 'VIDEO'")
+    suspend fun getVideos(): List<GitHubWhitelistEntry>
+
     /** Swaps in a new copy of the list, so entries removed on GitHub stop being playable. */
     @Transaction
     suspend fun replaceAll(entries: List<GitHubWhitelistEntry>) {

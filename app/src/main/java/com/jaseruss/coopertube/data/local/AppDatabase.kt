@@ -6,7 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [WhitelistedChannel::class, WhitelistedVideo::class, GitHubWhitelistEntry::class],
+    entities = [
+        WhitelistedChannel::class,
+        WhitelistedVideo::class,
+        GitHubWhitelistEntry::class,
+        ChannelDetails::class,
+    ],
+    views = [PlayableVideo::class],
     version = 1,
 )
 abstract class AppDatabase : RoomDatabase() {

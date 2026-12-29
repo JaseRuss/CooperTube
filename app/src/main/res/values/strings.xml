@@ -1,7 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CooperTube</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+
     <string name="home_empty_title">Nothing to watch yet</string>
     <string name="home_empty_body">Videos show up here once a channel or video is on the whitelist.</string>
-    <string name="home_whitelist_count">Channels on the whitelist: %1$d\nVideos on the whitelist: %2$d</string>
+    <string name="home_loading">Getting your videos. The first time can take a minute.</string>
+    <string name="home_latest">Latest videos</string>
+    <string name="home_video_count">%1$d videos</string>
+    <string name="home_refresh">Check for new videos</string>
+    <string name="home_manage">Manage whitelist</string>
+    <string name="home_sync_problem">Some videos couldn\'t be updated. An adult can check the whitelist page for details.</string>
+    <string name="video_untitled">Untitled video</string>
+
+    <string name="player_blocked">This video isn\'t on the whitelist.</string>
+    <string name="player_error">This video can\'t be played here.</string>
+    <string name="player_error_network">The video couldn\'t load. Check the internet connection.</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_back_10">−10 s</string>
+    <string name="player_forward_10">+10 s</string>
+    <string name="player_fullscreen">Full screen</string>
+    <string name="player_exit_fullscreen">Exit full screen</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_replay">Watch again</string>
+    <string name="player_next">Next video</string>
+    <string name="player_more">More to watch</string>
 </resources>

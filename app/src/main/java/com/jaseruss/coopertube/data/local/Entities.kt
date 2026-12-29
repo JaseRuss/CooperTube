@@ -1,5 +1,6 @@
 package com.jaseruss.coopertube.data.local
 
+import androidx.room.DatabaseView
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -13,11 +14,12 @@ data class WhitelistedChannel(
     val thumbnailUrl: String?,
     val enabled: Boolean = true,
     val addedAt: Long,
-    val lastSyncedAt: Long? = null,
 )
 
 /**
- * A video added by hand, or one pulled from a whitelisted channel.
+ * A video added by hand, or one that came from a whitelisted channel or the GitHub list.
+ *
+ * Being in this table does not make a video playable. See [PlayableVideo].
  *
  * No thumbnail is stored: its address is built from [videoId] when a row is shown.
  */
@@ -50,3 +52,43 @@ data class GitHubWhitelistEntry(
 )
 
 enum class WhitelistType { CHANNEL, VIDEO }
+
+/** What YouTube says about a whitelisted channel, from either list, and whether its videos were pulled. */
+@Entity(tableName = "channel_details")
+data class ChannelDetails(
+    @PrimaryKey val channelId: String,
+    val title: String,
+    val thumbnailUrl: String?,
+    /** Null until every video that can be reached has been saved. */
+    val lastFullPullAt: Long?,
+)
+
+/** Every saved video that may be shown and played. The rules match WhitelistRepository.isVideoAllowed. */
+@DatabaseView(
+    viewName = "playable_videos",
+    value = """
+        SELECT videoId, channelId, title, channelTitle, publishedAt, channelOrder, addedAt, source
+        FROM whitelisted_videos
+        WHERE (source = 'MANUAL' AND enabled = 1)
+            OR videoId IN (SELECT youtubeId FROM github_whitelist WHERE type = 'VIDEO')
+            OR channelId IN (SELECT channelId FROM whitelisted_channels WHERE enabled = 1)
+            OR channelId IN (SELECT youtubeId FROM github_whitelist WHERE type = 'CHANNEL')
+    """,
+)
+data class PlayableVideo(
+    val videoId: String,
+    val channelId: String?,
+    val title: String?,
+    val channelTitle: String?,
+    val publishedAt: Long?,
+    val channelOrder: Int?,
+    val addedAt: Long,
+    val source: VideoSource,
+)
+
+/** An enabled channel from either list. */
+data class PlayableChannel(
+    val channelId: String,
+    val title: String,
+    val thumbnailUrl: String?,
+)

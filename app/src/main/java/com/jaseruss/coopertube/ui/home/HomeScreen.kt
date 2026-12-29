@@ -1,64 +1,265 @@
 package com.jaseruss.coopertube.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.jaseruss.coopertube.R
-import com.jaseruss.coopertube.data.repository.WhitelistCounts
+import com.jaseruss.coopertube.data.repository.SyncStatus
+import com.jaseruss.coopertube.ui.components.VideoCard
 
-@Composable
-fun HomeScreen(viewModel: HomeViewModel) {
-    val counts by viewModel.counts.collectAsStateWithLifecycle()
-    HomeContent(counts)
-}
-
-/** Placeholder until the video feed arrives in Milestone 2. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeContent(counts: WhitelistCounts?) {
+fun HomeScreen(viewModel: HomeViewModel, onPlay: (videoId: String) -> Unit, onManage: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val sync by viewModel.syncStatus.collectAsStateWithLifecycle()
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = viewModel::refresh, enabled = sync.activity == null) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.home_refresh))
+                    }
+                    IconButton(onClick = onManage) {
+                        Icon(Icons.Default.Settings, stringResource(R.string.home_manage))
+                    }
+                },
+            )
+        },
     ) { innerPadding ->
-        if (counts == null) return@Scaffold
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (counts.channels == 0 && counts.videos == 0) {
-                Text(
-                    stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    stringResource(R.string.home_empty_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.home_whitelist_count, counts.channels, counts.videos),
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                )
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            SyncBanner(sync)
+            state?.let { HomeContent(it, sync, viewModel, onPlay) }
+        }
+    }
+}
+
+@Composable
+private fun SyncBanner(sync: SyncStatus) {
+    val hasProblem = sync.gitHubError != null || sync.channelErrors.isNotEmpty()
+    val text = sync.activity ?: if (hasProblem) stringResource(R.string.home_sync_problem) else return
+    if (sync.activity != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun HomeContent(
+    state: HomeState,
+    sync: SyncStatus,
+    viewModel: HomeViewModel,
+    onPlay: (videoId: String) -> Unit,
+) {
+    if (state.channels.isEmpty() && state.videos.isEmpty()) {
+        EmptyHome(isLoading = sync.activity != null)
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 600.dp) {
+            Row(Modifier.fillMaxSize()) {
+                ChannelPane(state, viewModel::select)
+                VideoGrid(state, sync, viewModel::loadMore, onPlay)
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                ChannelChips(state, viewModel::select)
+                VideoGrid(state, sync, viewModel::loadMore, onPlay)
             }
         }
     }
 }
+
+@Composable
+private fun ChannelPane(state: HomeState, onSelect: (channelId: String?) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.width(260.dp),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item {
+            NavigationDrawerItem(
+                icon = { Icon(Icons.Default.Home, contentDescription = null, Modifier.size(32.dp)) },
+                label = { Text(stringResource(R.string.home_latest)) },
+                selected = state.selected == null,
+                onClick = { onSelect(null) },
+            )
+        }
+        items(state.channels, key = { it.channelId }) { channel ->
+            NavigationDrawerItem(
+                icon = { ChannelImage(channel.thumbnailUrl) },
+                label = { Text(channel.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                selected = state.selected?.channelId == channel.channelId,
+                onClick = { onSelect(channel.channelId) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChannelChips(state: HomeState, onSelect: (channelId: String?) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            FilterChip(
+                selected = state.selected == null,
+                onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.home_latest)) },
+            )
+        }
+        items(state.channels, key = { it.channelId }) { channel ->
+            FilterChip(
+                selected = state.selected?.channelId == channel.channelId,
+                onClick = { onSelect(channel.channelId) },
+                label = { Text(channel.title) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChannelImage(url: String?) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
+}
+
+@Composable
+private fun VideoGrid(
+    state: HomeState,
+    sync: SyncStatus,
+    onLoadMore: (shown: Int) -> Unit,
+    onPlay: (videoId: String) -> Unit,
+) = key(state.selected?.channelId) { // Each channel starts from the top
+    val gridState = rememberLazyGridState()
+    val isNearEnd by remember {
+        derivedStateOf {
+            val layout = gridState.layoutInfo
+            (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - LOAD_MORE_AHEAD
+        }
+    }
+    LaunchedEffect(isNearEnd, state.videos.size) {
+        if (isNearEnd) onLoadMore(state.videos.size)
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 220.dp),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(8.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(8.dp)) {
+                Text(
+                    state.selected?.title ?: stringResource(R.string.home_latest),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                state.videoCount?.let {
+                    Text(
+                        stringResource(R.string.home_video_count, it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (state.videos.isEmpty() && sync.activity != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Loading() }
+        }
+        items(state.videos, key = { it.videoId }) { video ->
+            VideoCard(video, onClick = { onPlay(video.videoId) })
+        }
+    }
+}
+
+@Composable
+private fun EmptyHome(isLoading: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (isLoading) {
+            Loading()
+        } else {
+            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                stringResource(R.string.home_empty_body),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Loading() {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.home_loading), textAlign = TextAlign.Center)
+    }
+}
+
+private const val LOAD_MORE_AHEAD = 12
