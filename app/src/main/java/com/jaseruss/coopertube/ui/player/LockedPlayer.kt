@@ -127,10 +127,15 @@ private fun createPlayerView(context: Context, controller: PlayerController) =
         val webView = descendants.filterIsInstance<WebView>().first()
         webView.webViewClient = StayOnPageClient
         addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
-            // The player turns captions on by itself, and its button for them is hidden
+            // The player turns captions on by itself, and its button for them is hidden. They can load
+            // before or after the video starts, and the second callback tells when they have.
             override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerState) {
-                if (state == PlayerState.PLAYING) webView.evaluateJavascript("player.unloadModule('captions')", null)
+                if (state == PlayerState.PLAYING) removeCaptions()
             }
+
+            override fun onApiChange(youTubePlayer: YouTubePlayer) = removeCaptions()
+
+            private fun removeCaptions() = webView.evaluateJavascript("player.unloadModule('captions')", null)
         })
     }
 
