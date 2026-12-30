@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -59,7 +60,7 @@ import com.jaseruss.coopertube.ui.components.VideoCard
 fun HomeScreen(
     viewModel: HomeViewModel,
     isUpdateWaiting: Boolean,
-    onPlay: (videoId: String) -> Unit,
+    onPlay: (videoId: String, fromFavourites: Boolean) -> Unit,
     onManage: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -83,7 +84,9 @@ fun HomeScreen(
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             SyncBanner(sync)
             if (isUpdateWaiting) BannerText(stringResource(R.string.home_update_waiting))
-            state?.let { HomeContent(it, sync, viewModel, onPlay) }
+            state?.let { current ->
+                HomeContent(current, sync, viewModel) { onPlay(it, current.section == HomeSection.Favourites) }
+            }
         }
     }
 }
@@ -113,7 +116,7 @@ private fun HomeContent(
     viewModel: HomeViewModel,
     onPlay: (videoId: String) -> Unit,
 ) {
-    if (state.channels.isEmpty() && state.videos.isEmpty()) {
+    if (state.section == HomeSection.Latest && state.channels.isEmpty() && state.videos.isEmpty()) {
         EmptyHome(isLoading = sync.activity != null)
         return
     }
@@ -121,19 +124,19 @@ private fun HomeContent(
         if (maxWidth >= 600.dp) {
             Row(Modifier.fillMaxSize()) {
                 ChannelPane(state, viewModel::select)
-                VideoGrid(state, sync, viewModel::loadMore, onPlay)
+                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, onPlay)
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 ChannelChips(state, viewModel::select)
-                VideoGrid(state, sync, viewModel::loadMore, onPlay)
+                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, onPlay)
             }
         }
     }
 }
 
 @Composable
-private fun ChannelPane(state: HomeState, onSelect: (channelId: String?) -> Unit) {
+private fun ChannelPane(state: HomeState, onSelect: (HomeSection) -> Unit) {
     LazyColumn(
         modifier = Modifier.width(260.dp),
         contentPadding = PaddingValues(12.dp),
@@ -143,38 +146,53 @@ private fun ChannelPane(state: HomeState, onSelect: (channelId: String?) -> Unit
             NavigationDrawerItem(
                 icon = { Icon(Icons.Default.Home, contentDescription = null, Modifier.size(32.dp)) },
                 label = { Text(stringResource(R.string.home_latest)) },
-                selected = state.selected == null,
-                onClick = { onSelect(null) },
+                selected = state.section == HomeSection.Latest,
+                onClick = { onSelect(HomeSection.Latest) },
+            )
+        }
+        item {
+            NavigationDrawerItem(
+                icon = { Icon(Icons.Default.Favorite, contentDescription = null, Modifier.size(32.dp)) },
+                label = { Text(stringResource(R.string.home_favourites)) },
+                selected = state.section == HomeSection.Favourites,
+                onClick = { onSelect(HomeSection.Favourites) },
             )
         }
         items(state.channels, key = { it.channelId }) { channel ->
             NavigationDrawerItem(
                 icon = { ChannelImage(channel.thumbnailUrl) },
                 label = { Text(channel.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                selected = state.selected?.channelId == channel.channelId,
-                onClick = { onSelect(channel.channelId) },
+                selected = state.section == HomeSection.Channel(channel),
+                onClick = { onSelect(HomeSection.Channel(channel)) },
             )
         }
     }
 }
 
 @Composable
-private fun ChannelChips(state: HomeState, onSelect: (channelId: String?) -> Unit) {
+private fun ChannelChips(state: HomeState, onSelect: (HomeSection) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             FilterChip(
-                selected = state.selected == null,
-                onClick = { onSelect(null) },
+                selected = state.section == HomeSection.Latest,
+                onClick = { onSelect(HomeSection.Latest) },
                 label = { Text(stringResource(R.string.home_latest)) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = state.section == HomeSection.Favourites,
+                onClick = { onSelect(HomeSection.Favourites) },
+                label = { Text(stringResource(R.string.home_favourites)) },
             )
         }
         items(state.channels, key = { it.channelId }) { channel ->
             FilterChip(
-                selected = state.selected?.channelId == channel.channelId,
-                onClick = { onSelect(channel.channelId) },
+                selected = state.section == HomeSection.Channel(channel),
+                onClick = { onSelect(HomeSection.Channel(channel)) },
                 label = { Text(channel.title) },
             )
         }
@@ -198,8 +216,9 @@ private fun VideoGrid(
     state: HomeState,
     sync: SyncStatus,
     onLoadMore: (shown: Int) -> Unit,
+    onSetFavourite: (videoId: String, isFavourite: Boolean) -> Unit,
     onPlay: (videoId: String) -> Unit,
-) = key(state.selected?.channelId) { // Each channel starts from the top
+) = key((state.section as? HomeSection.Channel)?.channel?.channelId ?: state.section) { // Each list starts from the top
     val gridState = rememberLazyGridState()
     val isNearEnd by remember {
         derivedStateOf {
@@ -220,7 +239,11 @@ private fun VideoGrid(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(8.dp)) {
                 Text(
-                    state.selected?.title ?: stringResource(R.string.home_latest),
+                    when (val section = state.section) {
+                        HomeSection.Latest -> stringResource(R.string.home_latest)
+                        HomeSection.Favourites -> stringResource(R.string.home_favourites)
+                        is HomeSection.Channel -> section.channel.title
+                    },
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 state.videoCount?.let {
@@ -232,11 +255,20 @@ private fun VideoGrid(
                 }
             }
         }
-        if (state.videos.isEmpty() && sync.activity != null) {
+        if (state.videos.isEmpty() && state.section == HomeSection.Favourites) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.home_no_favourites), Modifier.padding(8.dp))
+            }
+        } else if (state.videos.isEmpty() && sync.activity != null) {
             item(span = { GridItemSpan(maxLineSpan) }) { Loading() }
         }
         items(state.videos, key = { it.videoId }) { video ->
-            VideoCard(video, onClick = { onPlay(video.videoId) })
+            VideoCard(
+                video = video,
+                isFavourite = video.videoId in state.favouriteIds,
+                onSetFavourite = { onSetFavourite(video.videoId, it) },
+                onClick = { onPlay(video.videoId) },
+            )
         }
     }
 }

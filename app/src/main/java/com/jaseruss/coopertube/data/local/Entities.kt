@@ -63,6 +63,13 @@ data class ChannelDetails(
     val lastFullPullAt: Long?,
 )
 
+/** Being a favourite does not make a video playable, so one that leaves the whitelist is hidden, not lost. */
+@Entity(tableName = "favourite_videos")
+data class FavouriteVideo(
+    @PrimaryKey val videoId: String,
+    val addedAt: Long,
+)
+
 /** Every saved video that may be shown and played. The rules match WhitelistRepository.isVideoAllowed. */
 @DatabaseView(
     viewName = "playable_videos",

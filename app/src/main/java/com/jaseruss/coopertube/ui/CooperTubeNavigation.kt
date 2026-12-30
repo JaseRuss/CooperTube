@@ -11,9 +11,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.jaseruss.coopertube.CooperTubeApp
 import com.jaseruss.coopertube.data.update.UpdateState
 import com.jaseruss.coopertube.ui.home.HomeScreen
@@ -47,7 +49,9 @@ fun CooperTubeNavigation() {
             HomeScreen(
                 viewModel = viewModel(factory = HomeViewModel.Factory),
                 isUpdateWaiting = (update as? UpdateState.Ready)?.needsAdult == true,
-                onPlay = { navController.navigate("player/$it") },
+                onPlay = { videoId, fromFavourites ->
+                    navController.navigate("player/$videoId?favourites=$fromFavourites")
+                },
                 onManage = { isAskingPin = true },
             )
             if (isAskingPin) {
@@ -79,13 +83,18 @@ fun CooperTubeNavigation() {
                 LaunchedEffect(Unit) { leave() }
             }
         }
-        composable("player/{videoId}") { entry ->
-            val videoId = checkNotNull(entry.arguments?.getString("videoId"))
+        composable(
+            "player/{videoId}?favourites={favourites}",
+            arguments = listOf(navArgument("favourites") { type = NavType.BoolType }),
+        ) { entry ->
+            val arguments = checkNotNull(entry.arguments)
+            val videoId = checkNotNull(arguments.getString("videoId"))
+            val fromFavourites = arguments.getBoolean("favourites")
             PlayerScreen(
                 videoId = videoId,
-                viewModel = viewModel(factory = PlayerViewModel.factory(videoId)),
+                viewModel = viewModel(factory = PlayerViewModel.factory(videoId, fromFavourites)),
                 // Replaces this video, so Back always leads home
-                onPlay = { navController.navigate("player/$it") { popUpTo("home") } },
+                onPlay = { navController.navigate("player/$it?favourites=$fromFavourites") { popUpTo("home") } },
                 onBack = { navController.popBackStack("home", inclusive = false) },
             )
         }

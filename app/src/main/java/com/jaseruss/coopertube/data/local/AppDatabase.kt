@@ -1,6 +1,7 @@
 package com.jaseruss.coopertube.data.local
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -11,14 +12,17 @@ import androidx.room.RoomDatabase
         WhitelistedVideo::class,
         GitHubWhitelistEntry::class,
         ChannelDetails::class,
+        FavouriteVideo::class,
     ],
     views = [PlayableVideo::class],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun channelDao(): ChannelDao
     abstract fun videoDao(): VideoDao
     abstract fun gitHubWhitelistDao(): GitHubWhitelistDao
+    abstract fun favouriteDao(): FavouriteDao
 
     companion object {
         fun create(context: Context): AppDatabase =

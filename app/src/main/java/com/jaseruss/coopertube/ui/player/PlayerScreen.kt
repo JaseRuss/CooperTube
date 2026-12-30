@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.jaseruss.coopertube.R
 import com.jaseruss.coopertube.data.local.PlayableVideo
+import com.jaseruss.coopertube.ui.components.FavouriteButton
 import com.jaseruss.coopertube.ui.components.VideoRow
 import com.jaseruss.coopertube.ui.components.thumbnailUrl
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlaybackRate
@@ -79,11 +80,14 @@ fun PlayerScreen(
     onBack: () -> Unit,
 ) {
     val page by viewModel.page.collectAsStateWithLifecycle()
+    val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize()) {
         when (val current = page) {
             PlayerPage.Checking -> Unit
             PlayerPage.Blocked -> Message(stringResource(R.string.player_blocked), onBack)
-            is PlayerPage.Allowed -> AllowedVideo(videoId, current, onPlay, onBack)
+            is PlayerPage.Allowed -> AllowedVideo(videoId, current, onPlay, onBack) {
+                VideoHeading(current.video, isFavourite, viewModel::setFavourite)
+            }
         }
     }
 }
@@ -94,6 +98,7 @@ private fun AllowedVideo(
     page: PlayerPage.Allowed,
     onPlay: (videoId: String) -> Unit,
     onBack: () -> Unit,
+    heading: @Composable () -> Unit,
 ) {
     val controller = remember(videoId) { PlayerController(videoId) }
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
@@ -131,12 +136,12 @@ private fun AllowedVideo(
                     onBack = { if (isFullscreen) isFullscreen = false else onBack() },
                 )
             }
-            if (!isFullscreen && isWide) VideoHeading(page.video)
+            if (!isFullscreen && isWide) heading()
         }
         if (!isFullscreen) {
             MoreVideos(
-                page = page,
-                showHeading = !isWide,
+                videos = page.more,
+                heading = heading.takeIf { !isWide },
                 onPlay = onPlay,
                 modifier = if (isWide) {
                     Modifier.padding(start = playerWidth)
@@ -149,39 +154,42 @@ private fun AllowedVideo(
 }
 
 @Composable
-private fun VideoHeading(video: PlayableVideo?) {
-    Column(Modifier.padding(16.dp)) {
-        Text(
-            video?.title ?: stringResource(R.string.video_untitled),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        video?.channelTitle?.let {
+private fun VideoHeading(video: PlayableVideo?, isFavourite: Boolean, onSetFavourite: (Boolean) -> Unit) {
+    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(
-                it,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                video?.title ?: stringResource(R.string.video_untitled),
+                style = MaterialTheme.typography.titleLarge,
             )
+            video?.channelTitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        FavouriteButton(isFavourite, onSetFavourite)
     }
 }
 
 @Composable
 private fun MoreVideos(
-    page: PlayerPage.Allowed,
-    showHeading: Boolean,
+    videos: List<PlayableVideo>,
+    heading: (@Composable () -> Unit)?,
     onPlay: (videoId: String) -> Unit,
     modifier: Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
-        if (showHeading) item { VideoHeading(page.video) }
-        item {
+        if (heading != null) item { heading() }
+        if (videos.isNotEmpty()) item {
             Text(
                 stringResource(R.string.player_more),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(8.dp),
             )
         }
-        items(page.more, key = { it.videoId }) { video ->
+        items(videos, key = { it.videoId }) { video ->
             VideoRow(video, onClick = { onPlay(video.videoId) })
         }
     }

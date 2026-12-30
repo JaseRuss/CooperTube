@@ -8,6 +8,10 @@
     <string name="home_empty_body">Videos show up here once a channel or video is on the whitelist.</string>
     <string name="home_loading">Getting your videos. The first time can take a minute.</string>
     <string name="home_latest">Latest videos</string>
+    <string name="home_favourites">Favourites</string>
+    <string name="home_no_favourites">No favourites yet. Tap the heart on a video to add it here.</string>
+    <string name="favourite_add">Add to favourites</string>
+    <string name="favourite_remove">Remove from favourites</string>
     <string name="home_video_count">%1$d videos</string>
     <string name="home_refresh">Check for new videos</string>
     <string name="home_manage">Manage whitelist</string>

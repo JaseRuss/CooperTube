@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 class WhitelistRepositoryTest {
     private lateinit var db: AppDatabase
     private lateinit var repository: WhitelistRepository
+    private var time = 100L
 
     @Before
     fun setUp() {
@@ -31,7 +32,7 @@ class WhitelistRepositoryTest {
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
         ).build()
-        repository = WhitelistRepository(db.channelDao(), db.videoDao(), db.gitHubWhitelistDao())
+        repository = WhitelistRepository(db.channelDao(), db.videoDao(), db.gitHubWhitelistDao(), db.favouriteDao()) { time++ }
     }
 
     @After
@@ -184,5 +185,30 @@ class WhitelistRepositoryTest {
         assertEquals(WhitelistRow("local", "Title", isLocal = true, isOnGitHub = false, isEnabled = false), rows["local"])
         assertEquals(WhitelistRow("both", "Title", isLocal = true, isOnGitHub = true, isEnabled = true), rows["both"])
         assertEquals(WhitelistRow("github", "github", isLocal = false, isOnGitHub = true, isEnabled = true), rows["github"])
+    }
+
+    private suspend fun favourites() = repository.favouriteVideos(100).first().map { it.videoId }
+
+    @Test
+    fun `favourites show the one added last first, and can be removed`() = runTest {
+        listOf("a", "b", "c").forEach { db.videoDao().upsert(video(it)) }
+        listOf("b", "c", "a").forEach { repository.setFavourite(it, true) }
+        repository.setFavourite("b", true)
+        assertEquals(listOf("a", "c", "b"), favourites())
+        repository.setFavourite("c", false)
+        assertEquals(listOf("a", "b"), favourites())
+        assertEquals(setOf("a", "b"), repository.favouriteIds.first())
+    }
+
+    @Test
+    fun `a favourite is hidden and blocked while its channel is off the whitelist`() = runTest {
+        db.channelDao().upsert(channel())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        repository.setFavourite("video", true)
+        repository.setChannelEnabled("channel", false)
+        assertEquals(emptyList<String>(), favourites())
+        assertFalse(repository.isVideoAllowed("video"))
+        repository.setChannelEnabled("channel", true)
+        assertEquals(listOf("video"), favourites())
     }
 }

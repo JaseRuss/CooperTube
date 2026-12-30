@@ -10,9 +10,12 @@ import com.jaseruss.coopertube.data.local.PlayableVideo
 import com.jaseruss.coopertube.data.local.SettingsDataStore
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface PlayerPage {
@@ -27,13 +30,18 @@ sealed interface PlayerPage {
     ) : PlayerPage
 }
 
+/** [isFromFavourites] makes the other favourites come next, instead of videos from the same channel. */
 class PlayerViewModel(
-    videoId: String,
-    repository: WhitelistRepository,
+    private val videoId: String,
+    isFromFavourites: Boolean,
+    private val repository: WhitelistRepository,
     settings: SettingsDataStore,
 ) : ViewModel() {
     private val _page = MutableStateFlow<PlayerPage>(PlayerPage.Checking)
     val page: StateFlow<PlayerPage> = _page.asStateFlow()
+
+    val isFavourite: StateFlow<Boolean> = repository.favouriteIds.map { videoId in it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
         viewModelScope.launch {
@@ -42,12 +50,19 @@ class PlayerViewModel(
                 PlayerPage.Blocked
             } else {
                 val video = repository.playableVideo(videoId)
-                val list = video?.channelId
-                    ?.let { repository.channelVideos(it, limit = MAX_LIST) }
-                    ?: repository.latestVideos(limit = MAX_LIST)
+                val channelId = video?.channelId
+                val list = when {
+                    isFromFavourites -> repository.favouriteVideos(limit = MAX_LIST)
+                    channelId != null -> repository.channelVideos(channelId, limit = MAX_LIST)
+                    else -> repository.latestVideos(limit = MAX_LIST)
+                }
                 PlayerPage.Allowed(video, moreAfter(videoId, list.first()), settings.settings.first().usePlayerGuard)
             }
         }
+    }
+
+    fun setFavourite(isFavourite: Boolean) {
+        viewModelScope.launch { repository.setFavourite(videoId, isFavourite) }
     }
 
     companion object {
@@ -60,10 +75,10 @@ class PlayerViewModel(
             return (videos.drop(index + 1) + videos.take(index.coerceAtLeast(0))).take(MAX_MORE)
         }
 
-        fun factory(videoId: String) = viewModelFactory {
+        fun factory(videoId: String, isFromFavourites: Boolean) = viewModelFactory {
             initializer {
                 val container = (checkNotNull(this[APPLICATION_KEY]) as CooperTubeApp).container
-                PlayerViewModel(videoId, container.whitelistRepository, container.settings)
+                PlayerViewModel(videoId, isFromFavourites, container.whitelistRepository, container.settings)
             }
         }
     }

@@ -3,12 +3,18 @@ package com.jaseruss.coopertube.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +33,13 @@ import com.jaseruss.coopertube.data.local.PlayableVideo
 fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
 @Composable
-fun VideoCard(video: PlayableVideo, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoCard(
+    video: PlayableVideo,
+    isFavourite: Boolean,
+    onSetFavourite: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
@@ -35,8 +47,21 @@ fun VideoCard(video: PlayableVideo, onClick: () -> Unit, modifier: Modifier = Mo
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Thumbnail(video.videoId, Modifier.fillMaxWidth())
+        Box {
+            Thumbnail(video.videoId, Modifier.fillMaxWidth())
+            FavouriteButton(isFavourite, onSetFavourite, Modifier.align(Alignment.TopEnd))
+        }
         VideoText(video)
+    }
+}
+
+@Composable
+fun FavouriteButton(isFavourite: Boolean, onSetFavourite: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalIconToggleButton(checked = isFavourite, onCheckedChange = onSetFavourite, modifier = modifier) {
+        Icon(
+            if (isFavourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            stringResource(if (isFavourite) R.string.favourite_remove else R.string.favourite_add),
+        )
     }
 }
 

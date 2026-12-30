@@ -38,7 +38,9 @@ class AppContainer(context: Context) {
     val updater by lazy { AppUpdater(appContext, appScope, http) }
 
     val whitelistRepository by lazy {
-        WhitelistRepository(database.channelDao(), database.videoDao(), database.gitHubWhitelistDao())
+        WhitelistRepository(
+            database.channelDao(), database.videoDao(), database.gitHubWhitelistDao(), database.favouriteDao(),
+        )
     }
 
     val metadata: YouTubeMetadataProvider by lazy { RssOEmbedMetadataProvider(http) }

@@ -19,15 +19,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface HomeSection {
+    /** The newest videos from every channel. */
+    data object Latest : HomeSection
+    data object Favourites : HomeSection
+    data class Channel(val channel: PlayableChannel) : HomeSection
+}
 
 data class HomeState(
     val channels: List<PlayableChannel>,
-    /** Null means the latest videos from every channel. */
-    val selected: PlayableChannel?,
+    val section: HomeSection,
     val videos: List<PlayableVideo>,
+    val favouriteIds: Set<String>,
     /** Only known for a single channel. */
     val videoCount: Int?,
 )
@@ -39,19 +46,18 @@ class HomeViewModel(
 ) : ViewModel() {
 
     /** Older videos are read from the database only as the list is scrolled down to them. */
-    private data class Request(val channelId: String?, val limit: Int = PAGE_SIZE)
+    private data class Request(val section: HomeSection, val limit: Int = PAGE_SIZE)
 
-    private val request = MutableStateFlow(Request(channelId = null))
+    private val request = MutableStateFlow(Request(HomeSection.Latest))
 
     val syncStatus: StateFlow<SyncStatus> = syncManager.status
 
     /** Null until the database has been read. */
     val state: StateFlow<HomeState?> = combine(repository.channels, request) { channels, request ->
-        // A channel that has just been taken off the whitelist falls back to the latest videos
-        Triple(channels, channels.find { it.channelId == request.channelId }, request.limit)
-    }.flatMapLatest { (channels, selected, limit) ->
-        combine(videos(selected, limit), count(selected)) { videos, count ->
-            HomeState(channels, selected, videos, count)
+        Triple(channels, current(request.section, channels), request.limit)
+    }.flatMapLatest { (channels, section, limit) ->
+        combine(videos(section, limit), count(section), repository.favouriteIds) { videos, count, favouriteIds ->
+            HomeState(channels, section, videos, favouriteIds, count)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -59,8 +65,12 @@ class HomeViewModel(
         syncManager.sync()
     }
 
-    fun select(channelId: String?) {
-        request.value = Request(channelId)
+    fun select(section: HomeSection) {
+        request.value = Request(section)
+    }
+
+    fun setFavourite(videoId: String, isFavourite: Boolean) {
+        viewModelScope.launch { repository.setFavourite(videoId, isFavourite) }
     }
 
     fun refresh() = syncManager.sync()
@@ -70,11 +80,21 @@ class HomeViewModel(
         if (shown >= it.limit) it.copy(limit = shown + PAGE_SIZE) else it
     }
 
-    private fun videos(channel: PlayableChannel?, limit: Int): Flow<List<PlayableVideo>> =
-        if (channel == null) repository.latestVideos(limit) else repository.channelVideos(channel.channelId, limit)
+    /** A channel that has just been taken off the whitelist falls back to the latest videos. */
+    private fun current(section: HomeSection, channels: List<PlayableChannel>): HomeSection {
+        if (section !is HomeSection.Channel) return section
+        val channel = channels.find { it.channelId == section.channel.channelId } ?: return HomeSection.Latest
+        return HomeSection.Channel(channel)
+    }
 
-    private fun count(channel: PlayableChannel?): Flow<Int?> =
-        if (channel == null) flowOf(null) else repository.channelVideoCount(channel.channelId).map { it }
+    private fun videos(section: HomeSection, limit: Int): Flow<List<PlayableVideo>> = when (section) {
+        HomeSection.Latest -> repository.latestVideos(limit)
+        HomeSection.Favourites -> repository.favouriteVideos(limit)
+        is HomeSection.Channel -> repository.channelVideos(section.channel.channelId, limit)
+    }
+
+    private fun count(section: HomeSection): Flow<Int?> =
+        if (section is HomeSection.Channel) repository.channelVideoCount(section.channel.channelId) else flowOf(null)
 
     companion object {
         private const val PAGE_SIZE = 60

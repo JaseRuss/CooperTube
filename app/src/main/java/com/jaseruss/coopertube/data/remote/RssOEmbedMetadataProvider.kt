@@ -54,13 +54,23 @@ class RssOEmbedMetadataProvider(private val http: HttpClient) : YouTubeMetadataP
         private val HANDLE_URL = Regex("\"vanityChannelUrl\":\"https?://www\\.youtube\\.com/([^\"]+)\"")
         private val PLAYLIST_ID = Regex("\"(PL(?:[A-Za-z0-9_-]{32}|[A-F0-9]{16}))\"")
 
-        fun parseVideo(json: String): VideoInfo = try {
+        private val EMBED_TITLE = Regex(" title=\"([^\"]+)\"")
+
+        /**
+         * For some videos YouTube leaves out the title and the channel, and the title is only in the embed
+         * code. Returns null if it isn't there either, so that one video can't stop a whole channel.
+         */
+        fun parseVideo(json: String): VideoInfo? = try {
             val video = JSONObject(json)
-            VideoInfo(
-                title = video.getString("title"),
-                channelTitle = video.optString("author_name").ifBlank { null },
-                channelUrl = video.optString("author_url").ifBlank { null },
-            )
+            val title = video.optString("title").ifBlank { null }
+                ?: EMBED_TITLE.find(video.optString("html"))?.let { decode(it.groupValues[1]) }
+            title?.let {
+                VideoInfo(
+                    title = it,
+                    channelTitle = video.optString("author_name").ifBlank { null },
+                    channelUrl = video.optString("author_url").ifBlank { null },
+                )
+            }
         } catch (e: JSONException) {
             throw IOException("YouTube sent a title that couldn't be read", e)
         }
@@ -77,8 +87,10 @@ class RssOEmbedMetadataProvider(private val http: HttpClient) : YouTubeMetadataP
 
         private fun metaTag(html: String, name: String): String? =
             Regex("<meta property=\"$name\" content=\"([^\"]*)\"").find(html)
-                ?.let { Html.fromHtml(it.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString() }
+                ?.let { decode(it.groupValues[1]) }
                 ?.ifBlank { null }
+
+        private fun decode(html: String) = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
 
         private fun encode(text: String) = URLEncoder.encode(text, "UTF-8")
     }

@@ -1,6 +1,8 @@
 package com.jaseruss.coopertube.data.repository
 
 import com.jaseruss.coopertube.data.local.ChannelDao
+import com.jaseruss.coopertube.data.local.FavouriteDao
+import com.jaseruss.coopertube.data.local.FavouriteVideo
 import com.jaseruss.coopertube.data.local.GitHubWhitelistDao
 import com.jaseruss.coopertube.data.local.GitHubWhitelistEntry
 import com.jaseruss.coopertube.data.local.PlayableChannel
@@ -14,6 +16,7 @@ import com.jaseruss.coopertube.data.remote.ChannelInfo
 import com.jaseruss.coopertube.data.remote.VideoInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** One line on the whitelist page. */
 data class WhitelistRow(
@@ -28,6 +31,7 @@ class WhitelistRepository(
     private val channelDao: ChannelDao,
     private val videoDao: VideoDao,
     private val gitHubWhitelistDao: GitHubWhitelistDao,
+    private val favouriteDao: FavouriteDao,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** Enabled channels from both lists. */
@@ -39,6 +43,13 @@ class WhitelistRepository(
         videoDao.observeChannel(channelId, limit)
 
     fun channelVideoCount(channelId: String): Flow<Int> = videoDao.observeChannelCount(channelId)
+
+    val favouriteIds: Flow<Set<String>> = favouriteDao.observeIds().map { it.toSet() }
+
+    fun favouriteVideos(limit: Int): Flow<List<PlayableVideo>> = favouriteDao.observePlayable(limit)
+
+    suspend fun setFavourite(videoId: String, isFavourite: Boolean) =
+        if (isFavourite) favouriteDao.add(FavouriteVideo(videoId, now())) else favouriteDao.remove(videoId)
 
     val channelRows: Flow<List<WhitelistRow>> = combine(
         channelDao.observeAll(),

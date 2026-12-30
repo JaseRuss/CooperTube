@@ -131,4 +131,14 @@ class ParsersTest {
         assertEquals(PlaylistIds(emptyList(), isComplete = true), results["UU2"])
         assertEquals(PlaylistIds(emptyList(), isComplete = false), results["UU3"])
     }
+
+    @Test
+    fun `finds the title in the embed code when YouTube leaves it out`() {
+        val json = """{"type":"video","html":"\u003ciframe width=\u0022200\u0022 src=\u0022https://www.youtube.com/embed/x\u0022 """ +
+            """title=\u0022Camp \u0026amp; Reactions\u0022\u003e\u003c/iframe\u003e"}"""
+        val video = RssOEmbedMetadataProvider.parseVideo(json)
+        assertEquals("Camp & Reactions", video?.title)
+        assertNull(video?.channelUrl)
+        assertNull(RssOEmbedMetadataProvider.parseVideo("""{"type":"video"}"""))
+    }
 }
