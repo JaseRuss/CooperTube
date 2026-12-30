@@ -119,7 +119,7 @@ private fun AllowedVideo(
                     .then(if (isFullscreen) Modifier.fillMaxHeight() else Modifier.aspectRatio(16f / 9f))
                     .background(Color.Black),
             ) {
-                LockedPlayer(controller, Modifier.fillMaxSize())
+                LockedPlayer(controller, page.usePlayerGuard, Modifier.fillMaxSize())
                 PlayerOverlay(
                     videoId = videoId,
                     title = page.video?.title.orEmpty(),

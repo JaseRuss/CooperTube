@@ -19,6 +19,8 @@ data class AppSettings(
     val githubLastSyncedAt: Long? = null,
     val autoPlayNextWhitelisted: Boolean = false,
     val filterShorts: Boolean = false,
+    /** Off only helps if a change at YouTube makes the guard break playback. */
+    val usePlayerGuard: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_GITHUB_WHITELIST_URL =
@@ -39,6 +41,7 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
             githubLastSyncedAt = prefs[GITHUB_LAST_SYNCED_AT],
             autoPlayNextWhitelisted = prefs[AUTO_PLAY_NEXT] ?: false,
             filterShorts = prefs[FILTER_SHORTS] ?: false,
+            usePlayerGuard = prefs[PLAYER_GUARD] ?: true,
         )
     }
 
@@ -68,6 +71,10 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[FILTER_SHORTS] = enabled }
     }
 
+    suspend fun setPlayerGuard(enabled: Boolean) {
+        dataStore.edit { it[PLAYER_GUARD] = enabled }
+    }
+
     private companion object {
         val SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
         val PIN_HASH = stringPreferencesKey("pin_hash")
@@ -76,5 +83,6 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
         val GITHUB_LAST_SYNCED_AT = longPreferencesKey("github_last_synced_at")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next_whitelisted")
         val FILTER_SHORTS = booleanPreferencesKey("filter_shorts")
+        val PLAYER_GUARD = booleanPreferencesKey("player_guard")
     }
 }

@@ -37,6 +37,7 @@ class ChannelSyncerTest {
     private val owners = mutableMapOf<String, String?>()
     private val lists = mutableMapOf<String, PlaylistIds>()
     private var latest = emptyList<FeedVideo>()
+    private var isFeedDown = false
     private var ownPlaylists = emptyList<String>()
     private val lookups = mutableListOf<String>()
     private var failLookupsAfter = Int.MAX_VALUE
@@ -50,7 +51,8 @@ class ChannelSyncerTest {
             lookups += videoId
             return if (videoId in owners) VideoInfo("Title $videoId", "Someone", owners[videoId]) else null
         }
-        override suspend fun getLatestVideos(channelId: String) = latest
+        override suspend fun getLatestVideos(channelId: String) =
+            if (isFeedDown) throw IOException("error 503") else latest
         override suspend fun getChannel(channelId: String) =
             ChannelInfo(channelId, "Outdoor Boys", "https://img/a.jpg", channelUrl)
         override suspend fun getChannelByHandle(handle: String) = null
@@ -193,5 +195,42 @@ class ChannelSyncerTest {
         db.gitHubWhitelistDao().replaceAll(emptyList())
         assertTrue(shown().isEmpty())
         assertTrue(db.videoDao().observeLatest(limit = 10).first().isEmpty())
+    }
+
+    private suspend fun onHome() = db.videoDao().observeLatest(100).first().map { it.videoId }
+
+    @Test
+    fun `a new channel gets its latest videos while the feed is down`() = runTest {
+        isFeedDown = true
+        list("UUboys", *Array(20) { "v$it" })
+        owners["v3"] = "https://www.youtube.com/@Stranger"
+        assertTrue(syncer.refresh(channelId))
+        assertEquals((0 until 15).filter { it != 3 }.map { "v$it" }, onHome())
+    }
+
+    @Test
+    fun `a new video found while the feed is down gets its real date later`() = runTest {
+        latest = listOf(feedVideo("b", 50), feedVideo("a", 40))
+        syncer.refresh(channelId)
+        isFeedDown = true
+        list("UUboys", "c", "b", "a")
+        syncer.refresh(channelId)
+        assertEquals(listOf("c"), lookups)
+        assertEquals(listOf("c", "b", "a"), onHome())
+        isFeedDown = false
+        latest = listOf(feedVideo("c", 60), feedVideo("b", 50))
+        syncer.refresh(channelId)
+        assertEquals(60L, db.videoDao().getVideo("c")?.publishedAt)
+    }
+
+    @Test
+    fun `reports the feed's problem when nothing else works either`() = runTest {
+        isFeedDown = true
+        try {
+            syncer.refresh(channelId)
+            fail("Expected an error")
+        } catch (e: IOException) {
+            assertEquals("error 503", e.message)
+        }
     }
 }

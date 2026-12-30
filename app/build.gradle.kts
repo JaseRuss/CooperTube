@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// The only place to change for a new version. Its release on GitHub has to be tagged the same, as v0.2.0.
+val appVersion = (findProperty("appVersion") as String?) ?: "0.2.0"
+val releasesUrl = (findProperty("releasesUrl") as String?)
+    ?: "https://api.github.com/repos/JaseRuss/CooperTube/releases?per_page=20"
+
 android {
     namespace = "com.jaseruss.coopertube"
     compileSdk = 35
@@ -13,8 +18,10 @@ android {
         applicationId = "com.jaseruss.coopertube"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = appVersion.split(".").map(String::toInt)
+            .let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+        versionName = appVersion
+        buildConfigField("String", "RELEASES_URL", "\"$releasesUrl\"")
     }
 
     buildTypes {
@@ -33,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -64,6 +72,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.youtube.player)
+    implementation(libs.androidx.webkit)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

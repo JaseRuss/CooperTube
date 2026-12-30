@@ -97,10 +97,10 @@ class PlayerController(private val videoId: String) : AbstractYouTubePlayerListe
  * something that takes all touches.
  */
 @Composable
-fun LockedPlayer(controller: PlayerController, modifier: Modifier = Modifier) {
+fun LockedPlayer(controller: PlayerController, usePlayerGuard: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val playerView = remember(controller) { createPlayerView(context, controller) }
+    val playerView = remember(controller) { createPlayerView(context, controller, usePlayerGuard) }
 
     DisposableEffect(playerView) {
         lifecycle.addObserver(playerView) // Pauses when the app goes to the background
@@ -112,7 +112,7 @@ fun LockedPlayer(controller: PlayerController, modifier: Modifier = Modifier) {
     AndroidView(factory = { playerView }, modifier = modifier)
 }
 
-private fun createPlayerView(context: Context, controller: PlayerController) =
+private fun createPlayerView(context: Context, controller: PlayerController, usePlayerGuard: Boolean) =
     YouTubePlayerView(context).apply {
         layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -122,9 +122,10 @@ private fun createPlayerView(context: Context, controller: PlayerController) =
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         keepScreenOn = true
         enableAutomaticInitialization = false
+        val webView = descendants.filterIsInstance<WebView>().first()
+        if (usePlayerGuard) PlayerGuard.install(webView)
         val options = IFramePlayerOptions.Builder(context).controls(0).rel(0).build()
         initialize(controller, true, options)
-        val webView = descendants.filterIsInstance<WebView>().first()
         webView.webViewClient = StayOnPageClient
         addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
             // The player turns captions on by itself, and its button for them is hidden. They can load

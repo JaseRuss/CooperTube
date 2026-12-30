@@ -1,5 +1,8 @@
 package com.jaseruss.coopertube.ui.manage
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,14 +44,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jaseruss.coopertube.BuildConfig
 import com.jaseruss.coopertube.R
 import com.jaseruss.coopertube.data.repository.SyncStatus
 import com.jaseruss.coopertube.data.repository.WhitelistRow
+import com.jaseruss.coopertube.data.update.AppUpdater
+import com.jaseruss.coopertube.data.update.UpdateState
 import com.jaseruss.coopertube.ui.setup.NewPinForm
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +103,8 @@ fun ManageScreen(viewModel: ManageViewModel, onBack: () -> Unit) {
                         viewModel = viewModel,
                     )
                 }
+                item { PlayerCard(current.settings.usePlayerGuard, viewModel::setPlayerGuard) }
+                item { UpdatesCard(viewModel.updater) }
                 item { SecurityCard(viewModel::changePin) }
             }
         }
@@ -232,6 +242,60 @@ private fun GitHubCard(savedUrl: String, lastSyncedAt: Long?, sync: SyncStatus, 
         )
         (listOfNotNull(sync.gitHubError) + sync.channelErrors).forEach {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun PlayerCard(usePlayerGuard: Boolean, onSetPlayerGuard: (Boolean) -> Unit) {
+    SectionCard(stringResource(R.string.manage_player)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.manage_player_guard), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.manage_player_guard_detail),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = usePlayerGuard, onCheckedChange = onSetPlayerGuard)
+        }
+    }
+}
+
+@Composable
+private fun UpdatesCard(updater: AppUpdater) {
+    val context = LocalContext.current
+    val state by updater.state.collectAsStateWithLifecycle()
+    var isAllowed by remember { mutableStateOf(updater.isAllowedToInstall) }
+    LifecycleResumeEffect(Unit) {
+        isAllowed = updater.isAllowedToInstall
+        updater.refreshReady()
+        onPauseOrDispose { }
+    }
+    SectionCard(stringResource(R.string.manage_updates)) {
+        Text(stringResource(R.string.update_installed, BuildConfig.VERSION_NAME))
+        val current = state
+        when (current) {
+            UpdateState.NotChecked -> null
+            UpdateState.Checking -> stringResource(R.string.update_checking)
+            UpdateState.UpToDate -> stringResource(R.string.update_none)
+            is UpdateState.Downloading -> stringResource(R.string.update_downloading, current.version.toString())
+            is UpdateState.Ready -> stringResource(R.string.update_ready, current.version.toString())
+            UpdateState.Installing -> stringResource(R.string.update_installing)
+            is UpdateState.Failed -> stringResource(R.string.update_failed, current.reason)
+        }?.let { Text(it) }
+        if (!isAllowed) {
+            Text(stringResource(R.string.update_not_allowed))
+            Button(onClick = {
+                val page = Uri.fromParts("package", context.packageName, null)
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, page))
+            }) { Text(stringResource(R.string.update_allow)) }
+        } else if (current is UpdateState.Ready) {
+            Button(onClick = { updater.install(isAdultAsking = true) }) { Text(stringResource(R.string.update_install)) }
+        }
+        OutlinedButton(onClick = updater::check, enabled = current !is UpdateState.Installing) {
+            Text(stringResource(R.string.update_check))
         }
     }
 }

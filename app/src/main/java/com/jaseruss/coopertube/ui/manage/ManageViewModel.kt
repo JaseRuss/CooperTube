@@ -16,6 +16,7 @@ import com.jaseruss.coopertube.data.repository.SyncStatus
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
 import com.jaseruss.coopertube.data.repository.WhitelistRow
 import com.jaseruss.coopertube.data.security.PinGate
+import com.jaseruss.coopertube.data.update.AppUpdater
 import com.jaseruss.coopertube.util.YouTubeLink
 import com.jaseruss.coopertube.util.YouTubeUrlParser
 import java.io.IOException
@@ -48,6 +49,7 @@ class ManageViewModel(
     private val metadata: YouTubeMetadataProvider,
     private val syncManager: SyncManager,
     private val pinGate: PinGate,
+    val updater: AppUpdater,
 ) : ViewModel() {
 
     val state: StateFlow<ManageState?> =
@@ -127,6 +129,10 @@ class ManageViewModel(
 
     fun sync() = syncManager.sync()
 
+    fun setPlayerGuard(enabled: Boolean) {
+        viewModelScope.launch { settings.setPlayerGuard(enabled) }
+    }
+
     fun changePin(pin: String) {
         viewModelScope.launch { pinGate.setPin(pin) }
     }
@@ -136,7 +142,7 @@ class ManageViewModel(
             initializer {
                 val container = (checkNotNull(this[APPLICATION_KEY]) as CooperTubeApp).container
                 with(container) {
-                    ManageViewModel(whitelistRepository, settings, metadata, syncManager, pinGate)
+                    ManageViewModel(whitelistRepository, settings, metadata, syncManager, pinGate, updater)
                 }
             }
         }

@@ -56,7 +56,12 @@ import com.jaseruss.coopertube.ui.components.VideoCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, onPlay: (videoId: String) -> Unit, onManage: () -> Unit) {
+fun HomeScreen(
+    viewModel: HomeViewModel,
+    isUpdateWaiting: Boolean,
+    onPlay: (videoId: String) -> Unit,
+    onManage: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sync by viewModel.syncStatus.collectAsStateWithLifecycle()
 
@@ -77,6 +82,7 @@ fun HomeScreen(viewModel: HomeViewModel, onPlay: (videoId: String) -> Unit, onMa
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             SyncBanner(sync)
+            if (isUpdateWaiting) BannerText(stringResource(R.string.home_update_waiting))
             state?.let { HomeContent(it, sync, viewModel, onPlay) }
         }
     }
@@ -87,6 +93,11 @@ private fun SyncBanner(sync: SyncStatus) {
     val hasProblem = sync.gitHubError != null || sync.channelErrors.isNotEmpty()
     val text = sync.activity ?: if (hasProblem) stringResource(R.string.home_sync_problem) else return
     if (sync.activity != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    BannerText(text)
+}
+
+@Composable
+private fun BannerText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

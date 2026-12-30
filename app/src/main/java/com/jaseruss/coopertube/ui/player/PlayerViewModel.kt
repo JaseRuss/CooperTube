@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jaseruss.coopertube.CooperTubeApp
 import com.jaseruss.coopertube.data.local.PlayableVideo
+import com.jaseruss.coopertube.data.local.SettingsDataStore
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,10 +20,18 @@ sealed interface PlayerPage {
     data object Blocked : PlayerPage
 
     /** [more] starts with the video that comes next. */
-    data class Allowed(val video: PlayableVideo?, val more: List<PlayableVideo>) : PlayerPage
+    data class Allowed(
+        val video: PlayableVideo?,
+        val more: List<PlayableVideo>,
+        val usePlayerGuard: Boolean,
+    ) : PlayerPage
 }
 
-class PlayerViewModel(videoId: String, repository: WhitelistRepository) : ViewModel() {
+class PlayerViewModel(
+    videoId: String,
+    repository: WhitelistRepository,
+    settings: SettingsDataStore,
+) : ViewModel() {
     private val _page = MutableStateFlow<PlayerPage>(PlayerPage.Checking)
     val page: StateFlow<PlayerPage> = _page.asStateFlow()
 
@@ -36,7 +45,7 @@ class PlayerViewModel(videoId: String, repository: WhitelistRepository) : ViewMo
                 val list = video?.channelId
                     ?.let { repository.channelVideos(it, limit = MAX_LIST) }
                     ?: repository.latestVideos(limit = MAX_LIST)
-                PlayerPage.Allowed(video, moreAfter(videoId, list.first()))
+                PlayerPage.Allowed(video, moreAfter(videoId, list.first()), settings.settings.first().usePlayerGuard)
             }
         }
     }
@@ -54,7 +63,7 @@ class PlayerViewModel(videoId: String, repository: WhitelistRepository) : ViewMo
         fun factory(videoId: String) = viewModelFactory {
             initializer {
                 val container = (checkNotNull(this[APPLICATION_KEY]) as CooperTubeApp).container
-                PlayerViewModel(videoId, container.whitelistRepository)
+                PlayerViewModel(videoId, container.whitelistRepository, container.settings)
             }
         }
     }

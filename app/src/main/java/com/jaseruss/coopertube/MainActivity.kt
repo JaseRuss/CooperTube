@@ -17,4 +17,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private val updater get() = (application as CooperTubeApp).container.updater
+
+    override fun onStart() {
+        super.onStart()
+        updater.onAppOpened()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        updater.onAppLeft()
+    }
 }

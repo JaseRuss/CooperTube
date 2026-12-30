@@ -1,6 +1,9 @@
 package com.jaseruss.coopertube.data.remote
 
+import java.io.File
 import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -24,6 +27,18 @@ class HttpClient {
             .header("Accept-Language", "en")
             .build()
         client.newCall(request).execute().use { HttpResponse(it.code, it.body?.string().orEmpty()) }
+    }
+
+    /** Saves a file and returns its SHA-256 checksum. */
+    suspend fun download(url: String, target: File): String = runInterruptible(Dispatchers.IO) {
+        val patient = client.newBuilder().callTimeout(15, TimeUnit.MINUTES).build()
+        patient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (response.code != 200) throw IOException("The server answered with error ${response.code}")
+            val sha256 = MessageDigest.getInstance("SHA-256")
+            val body = response.body ?: throw IOException("The server sent nothing")
+            DigestInputStream(body.byteStream(), sha256).use { from -> target.outputStream().use(from::copyTo) }
+            sha256.digest().joinToString("") { "%02x".format(it) }
+        }
     }
 
     /** Like [get], but anything other than a 200 is an error. */

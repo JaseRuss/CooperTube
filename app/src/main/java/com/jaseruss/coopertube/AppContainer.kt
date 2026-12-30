@@ -14,6 +14,7 @@ import com.jaseruss.coopertube.data.repository.ChannelSyncer
 import com.jaseruss.coopertube.data.repository.SyncManager
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
 import com.jaseruss.coopertube.data.security.PinGate
+import com.jaseruss.coopertube.data.update.AppUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,8 @@ class AppContainer(context: Context) {
     val settings by lazy { SettingsDataStore(appContext.settingsDataStore) }
 
     val pinGate by lazy { PinGate(settings, now = SystemClock::elapsedRealtime) }
+
+    val updater by lazy { AppUpdater(appContext, appScope, http) }
 
     val whitelistRepository by lazy {
         WhitelistRepository(database.channelDao(), database.videoDao(), database.gitHubWhitelistDao())

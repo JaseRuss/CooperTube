@@ -11,6 +11,7 @@
     <string name="home_video_count">%1$d videos</string>
     <string name="home_refresh">Check for new videos</string>
     <string name="home_manage">Manage whitelist</string>
+    <string name="home_update_waiting">A CooperTube update is ready. An adult can install it from the whitelist page.</string>
     <string name="home_sync_problem">Some videos couldn\'t be updated. An adult can check the whitelist page for details.</string>
     <string name="video_untitled">Untitled video</string>
 
@@ -73,4 +74,20 @@
     <string name="manage_last_synced">Last synced %1$s</string>
     <string name="manage_never_synced">Not synced yet</string>
     <string name="manage_security">Security</string>
+
+    <string name="manage_player">Player</string>
+    <string name="manage_player_guard">Player guard</string>
+    <string name="manage_player_guard_detail">Shows only the video, without YouTube\'s own buttons and extras. Turn it off only if videos stop playing.</string>
+    <string name="manage_updates">Updates</string>
+    <string name="update_installed">CooperTube %1$s is installed. New versions come from GitHub.</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">This is the newest version.</string>
+    <string name="update_downloading">Downloading version %1$s…</string>
+    <string name="update_ready">Version %1$s is ready. Installing it closes the app and unpins it, so open it and pin it again afterwards.</string>
+    <string name="update_installing">Installing the update. The app closes in a moment.</string>
+    <string name="update_failed">The update didn\'t work: %1$s</string>
+    <string name="update_not_allowed">Android has to allow CooperTube to install its own updates. You only need to do this once.</string>
+    <string name="update_allow">Open Android\'s setting</string>
+    <string name="update_install">Install now</string>
+    <string name="update_check">Check for updates</string>
 </resources>

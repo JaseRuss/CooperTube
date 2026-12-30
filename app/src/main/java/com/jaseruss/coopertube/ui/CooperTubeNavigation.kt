@@ -9,11 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.jaseruss.coopertube.CooperTubeApp
+import com.jaseruss.coopertube.data.update.UpdateState
 import com.jaseruss.coopertube.ui.home.HomeScreen
 import com.jaseruss.coopertube.ui.home.HomeViewModel
 import com.jaseruss.coopertube.ui.manage.ManageScreen
@@ -41,8 +43,10 @@ fun CooperTubeNavigation() {
         }
         composable("home") {
             var isAskingPin by remember { mutableStateOf(false) }
+            val update by container.updater.state.collectAsStateWithLifecycle()
             HomeScreen(
                 viewModel = viewModel(factory = HomeViewModel.Factory),
+                isUpdateWaiting = (update as? UpdateState.Ready)?.needsAdult == true,
                 onPlay = { navController.navigate("player/$it") },
                 onManage = { isAskingPin = true },
             )

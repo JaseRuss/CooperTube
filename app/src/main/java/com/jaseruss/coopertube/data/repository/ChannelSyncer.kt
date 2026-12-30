@@ -25,14 +25,35 @@ class ChannelSyncer(
 ) {
     /** Saves the channel's latest videos. Returns true if a full pull is needed as well. */
     suspend fun refresh(channelId: String): Boolean {
-        val latest = metadata.getLatestVideos(channelId)
         val saved = videoDao.getIdsForChannel(channelId).toSet()
-        videoDao.saveChannelVideos(
-            latest.map { video(it.videoId, channelId, it.title, it.channelTitle, it.publishedAt) },
-        )
+        val latestIds = try {
+            val latest = metadata.getLatestVideos(channelId)
+            videoDao.saveChannelVideos(
+                latest.map { video(it.videoId, channelId, it.title, it.channelTitle, it.publishedAt) },
+            )
+            latest.map { it.videoId }
+        } catch (feedProblem: IOException) {
+            saveLatestUploads(channelId, saved) ?: throw feedProblem
+        }
         // If none of them were known, there may be more new videos than the feed shows
-        val missedSome = latest.isNotEmpty() && latest.none { it.videoId in saved }
+        val missedSome = latestIds.isNotEmpty() && latestIds.none { it in saved }
         return missedSome || channelDao.getDetails(channelId)?.lastFullPullAt == null
+    }
+
+    /**
+     * Does the feed's job while it is down, which happens at times. Returns the latest videos' IDs, or null
+     * if this way fails as well.
+     */
+    private suspend fun saveLatestUploads(channelId: String, saved: Set<String>): List<String>? {
+        val uploads = AUTOMATIC_PLAYLISTS.first() + channelId.removePrefix("UC")
+        val latestIds = playlists.load(listOf(uploads))[uploads]?.videoIds.orEmpty().take(FEED_SIZE)
+        if (latestIds.isEmpty()) return null
+        val channel = metadata.getChannel(channelId) ?: return null
+        // This list has no dates. "Just now" keeps new videos on top until the feed brings the real ones.
+        val newVideos = lookUp(latestIds.filterNot { it in saved }, channelId, channel.url)
+            .mapIndexed { index, video -> video.copy(publishedAt = now() - index) }
+        videoDao.saveChannelVideos(newVideos)
+        return latestIds
     }
 
     /**
@@ -100,6 +121,7 @@ class ChannelSyncer(
         /** Prefixes for all uploads, regular videos, Shorts and most popular. All but UU are undocumented. */
         val AUTOMATIC_PLAYLISTS = listOf("UU", "UULF", "UUSH", "UULP")
         private const val BATCH_SIZE = 25
+        private const val FEED_SIZE = 15
         private const val PARALLEL_LOOKUPS = 5
 
         /** Handles can be written with or without percent-encoding, and capitals don't matter. */
