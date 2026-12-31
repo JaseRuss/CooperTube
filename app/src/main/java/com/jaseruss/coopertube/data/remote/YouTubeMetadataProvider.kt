@@ -15,6 +15,9 @@ interface YouTubeMetadataProvider {
     /** Null if the video is private, deleted, or not allowed to play outside YouTube. */
     suspend fun getVideo(videoId: String): VideoInfo?
 
+    /** Null if YouTube doesn't say. */
+    suspend fun isShort(videoId: String): Boolean?
+
     /** The channel's latest videos, newest first. */
     suspend fun getLatestVideos(channelId: String): List<FeedVideo>
 

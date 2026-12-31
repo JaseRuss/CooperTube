@@ -20,7 +20,7 @@ class MigrationTest {
 
     @Test
     fun `an update from version 1 keeps what was saved`() = runTest {
-        createVersion1().use {
+        createVersion(1).use {
             it.execSQL("INSERT INTO whitelisted_channels VALUES ('channel', '@handle', 'Title', NULL, 1, 5)")
             it.execSQL(
                 "INSERT INTO whitelisted_videos VALUES " +
@@ -34,9 +34,25 @@ class MigrationTest {
         db.close()
     }
 
-    /** Builds the database just as version 1 of it did, from the schema saved back then. */
-    private fun createVersion1(): SQLiteDatabase {
-        val schema = JSONObject(File("schemas/${AppDatabase::class.java.name}/1.json").readText())
+    @Test
+    fun `an update from version 2 keeps favourites`() = runTest {
+        createVersion(2).use {
+            it.execSQL(
+                "INSERT INTO whitelisted_videos VALUES " +
+                    "('video', NULL, 'Title', NULL, NULL, NULL, 5, 'MANUAL', 1, 0)",
+            )
+            it.execSQL("INSERT INTO favourite_videos VALUES ('video', 6)")
+        }
+        val db = AppDatabase.create(context)
+        assertEquals(listOf("video"), db.favouriteDao().observePlayable(10).first().map { it.videoId })
+        db.recentDao().add(RecentVideo("video", watchedAt = 7), keep = 15)
+        assertEquals(listOf("video"), db.recentDao().observePlayable().first().map { it.videoId })
+        db.close()
+    }
+
+    /** Builds the database just as an older version of it did, from the schema saved back then. */
+    private fun createVersion(number: Int): SQLiteDatabase {
+        val schema = JSONObject(File("schemas/${AppDatabase::class.java.name}/$number.json").readText())
             .getJSONObject("database")
         val file = context.getDatabasePath("coopertube.db").apply { parentFile?.mkdirs() }
         return SQLiteDatabase.openOrCreateDatabase(file, null).apply {
@@ -53,7 +69,7 @@ class MigrationTest {
             schema.getJSONArray("setupQueries").let { queries ->
                 (0 until queries.length()).forEach { execSQL(queries.getString(it)) }
             }
-            version = 1
+            version = number
         }
     }
 

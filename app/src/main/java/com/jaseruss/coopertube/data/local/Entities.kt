@@ -70,6 +70,13 @@ data class FavouriteVideo(
     val addedAt: Long,
 )
 
+/** A video that was watched. Like a favourite, one that leaves the whitelist is hidden. */
+@Entity(tableName = "recent_videos")
+data class RecentVideo(
+    @PrimaryKey val videoId: String,
+    val watchedAt: Long,
+)
+
 /** Every saved video that may be shown and played. The rules match WhitelistRepository.isVideoAllowed. */
 @DatabaseView(
     viewName = "playable_videos",

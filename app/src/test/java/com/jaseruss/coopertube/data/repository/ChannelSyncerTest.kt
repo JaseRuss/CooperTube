@@ -51,6 +51,7 @@ class ChannelSyncerTest {
             lookups += videoId
             return if (videoId in owners) VideoInfo("Title $videoId", "Someone", owners[videoId]) else null
         }
+        override suspend fun isShort(videoId: String) = null
         override suspend fun getLatestVideos(channelId: String) =
             if (isFeedDown) throw IOException("error 503") else latest
         override suspend fun getChannel(channelId: String) =

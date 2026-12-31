@@ -40,6 +40,7 @@ class AppContainer(context: Context) {
     val whitelistRepository by lazy {
         WhitelistRepository(
             database.channelDao(), database.videoDao(), database.gitHubWhitelistDao(), database.favouriteDao(),
+            database.recentDao(),
         )
     }
 

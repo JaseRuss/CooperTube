@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jaseruss.coopertube.CooperTubeApp
 import com.jaseruss.coopertube.data.local.PlayableVideo
 import com.jaseruss.coopertube.data.local.SettingsDataStore
+import com.jaseruss.coopertube.data.remote.YouTubeMetadataProvider
 import com.jaseruss.coopertube.data.repository.WhitelistRepository
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,7 @@ class PlayerViewModel(
     private val videoId: String,
     isFromFavourites: Boolean,
     private val repository: WhitelistRepository,
+    metadata: YouTubeMetadataProvider,
     settings: SettingsDataStore,
 ) : ViewModel() {
     private val _page = MutableStateFlow<PlayerPage>(PlayerPage.Checking)
@@ -43,7 +46,19 @@ class PlayerViewModel(
     val isFavourite: StateFlow<Boolean> = repository.favouriteIds.map { videoId in it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    private val _isShort = MutableStateFlow<Boolean?>(null)
+
+    /** Null until YouTube has said. The video doesn't wait for it. */
+    val isShort: StateFlow<Boolean?> = _isShort.asStateFlow()
+
     init {
+        viewModelScope.launch {
+            _isShort.value = try {
+                metadata.isShort(videoId)
+            } catch (_: IOException) {
+                null
+            }
+        }
         viewModelScope.launch {
             // The gate: the player is only created once this has said yes
             _page.value = if (!repository.isVideoAllowed(videoId)) {
@@ -65,6 +80,11 @@ class PlayerViewModel(
         viewModelScope.launch { repository.setFavourite(videoId, isFavourite) }
     }
 
+    /** Called once the video plays, so one that YouTube refuses to play doesn't count as watched. */
+    fun onWatched() {
+        viewModelScope.launch { repository.addRecent(videoId) }
+    }
+
     companion object {
         private const val MAX_LIST = 2_000
         private const val MAX_MORE = 50
@@ -78,7 +98,9 @@ class PlayerViewModel(
         fun factory(videoId: String, isFromFavourites: Boolean) = viewModelFactory {
             initializer {
                 val container = (checkNotNull(this[APPLICATION_KEY]) as CooperTubeApp).container
-                PlayerViewModel(videoId, isFromFavourites, container.whitelistRepository, container.settings)
+                PlayerViewModel(
+                    videoId, isFromFavourites, container.whitelistRepository, container.metadata, container.settings,
+                )
             }
         }
     }

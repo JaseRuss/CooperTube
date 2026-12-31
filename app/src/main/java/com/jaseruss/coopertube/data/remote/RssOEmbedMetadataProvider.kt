@@ -10,13 +10,20 @@ import org.json.JSONObject
 /** Gets everything from YouTube's public RSS feed, oEmbed endpoint and channel pages, with no API key. */
 class RssOEmbedMetadataProvider(private val http: HttpClient) : YouTubeMetadataProvider {
 
-    override suspend fun getVideo(videoId: String): VideoInfo? {
-        val url = "https://www.youtube.com/oembed?format=json&url=" +
-            encode("https://www.youtube.com/watch?v=$videoId")
+    override suspend fun getVideo(videoId: String): VideoInfo? =
+        getEmbed("https://www.youtube.com/watch?v=$videoId")?.let(::parseVideo)
+
+    // Asked for by this address, a Short comes back upright and any other video still comes back wide
+    override suspend fun isShort(videoId: String): Boolean? =
+        getEmbed("https://www.youtube.com/shorts/$videoId")?.let(::parseIsUpright)
+
+    /** What YouTube says about embedding a page, or null if it can't be embedded. */
+    private suspend fun getEmbed(pageUrl: String): String? {
+        val url = "https://www.youtube.com/oembed?format=json&url=" + encode(pageUrl)
         repeat(MAX_TRIES) { attempt ->
             val response = http.get(url)
             when (response.code) {
-                200 -> return parseVideo(response.body)
+                200 -> return response.body
                 400, 401, 403, 404 -> return null
             }
             delay(RETRY_DELAY_MS shl attempt)
@@ -73,6 +80,16 @@ class RssOEmbedMetadataProvider(private val http: HttpClient) : YouTubeMetadataP
             }
         } catch (e: JSONException) {
             throw IOException("YouTube sent a title that couldn't be read", e)
+        }
+
+        /** Null if the size is missing. */
+        fun parseIsUpright(json: String): Boolean? = try {
+            val video = JSONObject(json)
+            val width = video.optInt("width")
+            val height = video.optInt("height")
+            if (width > 0 && height > 0) height > width else null
+        } catch (e: JSONException) {
+            throw IOException("YouTube sent a video size that couldn't be read", e)
         }
 
         fun parseChannel(html: String): ChannelInfo? {

@@ -42,7 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,7 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import com.jaseruss.coopertube.R
 import com.jaseruss.coopertube.data.local.PlayableVideo
@@ -76,16 +81,21 @@ import kotlinx.coroutines.delay
 fun PlayerScreen(
     videoId: String,
     viewModel: PlayerViewModel,
+    isFullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
     onPlay: (videoId: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val page by viewModel.page.collectAsStateWithLifecycle()
     val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
+    val isShort by viewModel.isShort.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize()) {
         when (val current = page) {
             PlayerPage.Checking -> Unit
             PlayerPage.Blocked -> Message(stringResource(R.string.player_blocked), onBack)
-            is PlayerPage.Allowed -> AllowedVideo(videoId, current, onPlay, onBack) {
+            is PlayerPage.Allowed -> AllowedVideo(
+                videoId, current, isShort, isFullscreen, onFullscreenChange, viewModel::onWatched, onPlay, onBack,
+            ) {
                 VideoHeading(current.video, isFavourite, viewModel::setFavourite)
             }
         }
@@ -96,14 +106,37 @@ fun PlayerScreen(
 private fun AllowedVideo(
     videoId: String,
     page: PlayerPage.Allowed,
+    isShort: Boolean?,
+    isFullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
+    onWatched: () -> Unit,
     onPlay: (videoId: String) -> Unit,
     onBack: () -> Unit,
     heading: @Composable () -> Unit,
 ) {
     val controller = remember(videoId) { PlayerController(videoId) }
-    var isFullscreen by rememberSaveable { mutableStateOf(false) }
-    if (isFullscreen) FullscreenMode()
-    BackHandler(enabled = isFullscreen) { isFullscreen = false }
+    // True once full screen was turned on or off during this video. From then on it is the viewer's choice.
+    var isFullscreenSettled by rememberSaveable { mutableStateOf(false) }
+    fun setFullscreen(on: Boolean) {
+        isFullscreenSettled = true
+        onFullscreenChange(on)
+    }
+    BackHandler(enabled = isFullscreen) { setFullscreen(false) }
+
+    val isUnderWay by remember(controller) {
+        derivedStateOf { isUnderWay(controller.position, controller.duration) }
+    }
+    LaunchedEffect(isShort, isUnderWay) {
+        when {
+            isFullscreenSettled || isShort == null -> Unit
+            // The video before this one may have left full screen on, but a Short is upright
+            isShort -> setFullscreen(false)
+            isUnderWay -> setFullscreen(true)
+        }
+    }
+    LaunchedEffect(controller.state) {
+        if (controller.state == PlayerState.PLAYING) onWatched()
+    }
 
     val insets = if (isFullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
     // The player keeps the same place in the tree in every layout, so turning the tablet or going
@@ -131,9 +164,9 @@ private fun AllowedVideo(
                     controller = controller,
                     next = page.more.firstOrNull(),
                     isFullscreen = isFullscreen,
-                    onToggleFullscreen = { isFullscreen = !isFullscreen },
+                    onToggleFullscreen = { setFullscreen(!isFullscreen) },
                     onPlay = onPlay,
-                    onBack = { if (isFullscreen) isFullscreen = false else onBack() },
+                    onBack = { if (isFullscreen) setFullscreen(false) else onBack() },
                 )
             }
             if (!isFullscreen && isWide) heading()
@@ -231,6 +264,7 @@ private fun PlayerOverlay(
             }
             !controller.isReady -> Cover(videoId) { WaitingForPlayer() }
             controller.state == PlayerState.ENDED -> Cover(videoId) {
+                if (next != null) NextCountdown { onPlay(next.videoId) }
                 EndButtons(controller, next, onPlay)
             }
             // YouTube shows its own suggestions over a paused video, so those get covered too
@@ -280,6 +314,29 @@ private fun WaitingForPlayer() {
     }
     CircularProgressIndicator(color = Color.White)
     if (isSlow) Text(stringResource(R.string.player_waiting), color = Color.White, textAlign = TextAlign.Center)
+}
+
+/** Gives time to watch the video again or leave before the next one starts. */
+@Composable
+private fun NextCountdown(onDone: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var secondsLeft by remember { mutableIntStateOf(NEXT_VIDEO_DELAY_S) }
+    LaunchedEffect(lifecycle) {
+        // Waits while the app is in the background, where the next video would play unseen
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            secondsLeft = NEXT_VIDEO_DELAY_S
+            while (secondsLeft > 0) {
+                delay(1_000)
+                secondsLeft--
+            }
+            onDone()
+        }
+    }
+    Text(
+        stringResource(R.string.player_next_in, secondsLeft),
+        color = Color.White,
+        style = MaterialTheme.typography.titleLarge,
+    )
 }
 
 @Composable
@@ -409,7 +466,7 @@ private fun SpeedMenu(controller: PlayerController, onBusyChange: (Boolean) -> U
 
 /** Hides the system bars and turns the screen sideways for as long as this is shown. */
 @Composable
-private fun FullscreenMode() {
+fun FullscreenMode() {
     val activity = LocalActivity.current ?: return
     DisposableEffect(activity) {
         val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
@@ -440,6 +497,9 @@ private fun errorText(error: PlayerError) = stringResource(
     if (error == PlayerError.UNKNOWN) R.string.player_error_network else R.string.player_error,
 )
 
+/** Whether enough of the video has played for it to go full screen by itself. */
+internal fun isUnderWay(position: Float, duration: Float) = duration > 0 && position >= duration * UNDER_WAY_FRACTION
+
 internal fun formatTime(seconds: Float): String {
     val total = seconds.toInt()
     val hours = total / 3600
@@ -450,6 +510,8 @@ internal fun formatTime(seconds: Float): String {
 private val SCRIM = Color.Black.copy(alpha = 0.55f)
 private const val CONTROLS_VISIBLE_MS = 3_500L
 private const val SLOW_START_MS = 6_000L
+private const val NEXT_VIDEO_DELAY_S = 5
+private const val UNDER_WAY_FRACTION = 0.05f
 
 private val SPEEDS = mapOf(
     PlaybackRate.RATE_0_5 to "0.5×",

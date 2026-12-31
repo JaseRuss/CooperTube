@@ -8,6 +8,8 @@
     <string name="home_empty_body">Videos show up here once a channel or video is on the whitelist.</string>
     <string name="home_loading">Getting your videos. The first time can take a minute.</string>
     <string name="home_latest">Latest videos</string>
+    <string name="home_recents">Recents</string>
+    <string name="home_no_recents">Nothing here yet. Videos you watch show up here.</string>
     <string name="home_favourites">Favourites</string>
     <string name="home_no_favourites">No favourites yet. Tap the heart on a video to add it here.</string>
     <string name="favourite_add">Add to favourites</string>
@@ -32,6 +34,7 @@
     <string name="player_speed">Speed</string>
     <string name="player_replay">Watch again</string>
     <string name="player_next">Next video</string>
+    <string name="player_next_in">Next video in %1$d</string>
     <string name="player_more">More to watch</string>
 
     <string name="pin_label">PIN</string>

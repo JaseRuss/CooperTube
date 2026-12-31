@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 sealed interface HomeSection {
     /** The newest videos from every channel. */
     data object Latest : HomeSection
+    data object Recents : HomeSection
     data object Favourites : HomeSection
     data class Channel(val channel: PlayableChannel) : HomeSection
 }
@@ -89,6 +90,7 @@ class HomeViewModel(
 
     private fun videos(section: HomeSection, limit: Int): Flow<List<PlayableVideo>> = when (section) {
         HomeSection.Latest -> repository.latestVideos(limit)
+        HomeSection.Recents -> repository.recentVideos
         HomeSection.Favourites -> repository.favouriteVideos(limit)
         is HomeSection.Channel -> repository.channelVideos(section.channel.channelId, limit)
     }

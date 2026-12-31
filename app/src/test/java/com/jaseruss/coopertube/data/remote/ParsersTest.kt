@@ -141,4 +141,11 @@ class ParsersTest {
         assertNull(video?.channelUrl)
         assertNull(RssOEmbedMetadataProvider.parseVideo("""{"type":"video"}"""))
     }
+
+    @Test
+    fun `a Short is told apart by its upright shape`() {
+        assertEquals(true, RssOEmbedMetadataProvider.parseIsUpright("""{"height":200,"width":113}"""))
+        assertEquals(false, RssOEmbedMetadataProvider.parseIsUpright("""{"height":113,"width":200}"""))
+        assertNull(RssOEmbedMetadataProvider.parseIsUpright("""{"type":"video"}"""))
+    }
 }

@@ -3,6 +3,8 @@ package com.jaseruss.coopertube.ui.player
 import com.jaseruss.coopertube.data.local.PlayableVideo
 import com.jaseruss.coopertube.data.local.VideoSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerTest {
@@ -18,6 +20,13 @@ class PlayerTest {
         assertEquals(listOf("a", "b"), more("c", "a", "b", "c"))
         assertEquals(emptyList<String>(), more("a", "a"))
         assertEquals(listOf("a", "b"), more("elsewhere", "a", "b"))
+    }
+
+    @Test
+    fun `a video is under way once a twentieth of it has played`() {
+        assertFalse(isUnderWay(position = 0f, duration = 0f))
+        assertFalse(isUnderWay(position = 29f, duration = 600f))
+        assertTrue(isUnderWay(position = 30f, duration = 600f))
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -22,6 +23,7 @@ import com.jaseruss.coopertube.ui.home.HomeScreen
 import com.jaseruss.coopertube.ui.home.HomeViewModel
 import com.jaseruss.coopertube.ui.manage.ManageScreen
 import com.jaseruss.coopertube.ui.manage.ManageViewModel
+import com.jaseruss.coopertube.ui.player.FullscreenMode
 import com.jaseruss.coopertube.ui.player.PlayerScreen
 import com.jaseruss.coopertube.ui.player.PlayerViewModel
 import com.jaseruss.coopertube.ui.setup.PinDialog
@@ -36,6 +38,9 @@ fun CooperTubeNavigation() {
         value = if (container.settings.settings.first().isSetupComplete) "home" else "setup"
     }
     val navController = rememberNavController()
+    // Kept here and not with the video, so that it stays on when the next one starts
+    var isFullscreen by rememberSaveable { mutableStateOf(false) }
+    if (isFullscreen) FullscreenMode()
 
     NavHost(navController, startDestination = startDestination ?: return) {
         composable("setup") {
@@ -44,6 +49,7 @@ fun CooperTubeNavigation() {
             })
         }
         composable("home") {
+            LaunchedEffect(Unit) { isFullscreen = false }
             var isAskingPin by remember { mutableStateOf(false) }
             val update by container.updater.state.collectAsStateWithLifecycle()
             HomeScreen(
@@ -93,6 +99,8 @@ fun CooperTubeNavigation() {
             PlayerScreen(
                 videoId = videoId,
                 viewModel = viewModel(factory = PlayerViewModel.factory(videoId, fromFavourites)),
+                isFullscreen = isFullscreen,
+                onFullscreenChange = { isFullscreen = it },
                 // Replaces this video, so Back always leads home
                 onPlay = { navController.navigate("player/$it?favourites=$fromFavourites") { popUpTo("home") } },
                 onBack = { navController.popBackStack("home", inclusive = false) },

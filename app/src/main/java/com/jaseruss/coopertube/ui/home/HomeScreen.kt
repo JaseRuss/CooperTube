@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -152,6 +153,14 @@ private fun ChannelPane(state: HomeState, onSelect: (HomeSection) -> Unit) {
         }
         item {
             NavigationDrawerItem(
+                icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null, Modifier.size(32.dp)) },
+                label = { Text(stringResource(R.string.home_recents)) },
+                selected = state.section == HomeSection.Recents,
+                onClick = { onSelect(HomeSection.Recents) },
+            )
+        }
+        item {
+            NavigationDrawerItem(
                 icon = { Icon(Icons.Default.Favorite, contentDescription = null, Modifier.size(32.dp)) },
                 label = { Text(stringResource(R.string.home_favourites)) },
                 selected = state.section == HomeSection.Favourites,
@@ -180,6 +189,13 @@ private fun ChannelChips(state: HomeState, onSelect: (HomeSection) -> Unit) {
                 selected = state.section == HomeSection.Latest,
                 onClick = { onSelect(HomeSection.Latest) },
                 label = { Text(stringResource(R.string.home_latest)) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = state.section == HomeSection.Recents,
+                onClick = { onSelect(HomeSection.Recents) },
+                label = { Text(stringResource(R.string.home_recents)) },
             )
         }
         item {
@@ -241,6 +257,7 @@ private fun VideoGrid(
                 Text(
                     when (val section = state.section) {
                         HomeSection.Latest -> stringResource(R.string.home_latest)
+                        HomeSection.Recents -> stringResource(R.string.home_recents)
                         HomeSection.Favourites -> stringResource(R.string.home_favourites)
                         is HomeSection.Channel -> section.channel.title
                     },
@@ -255,9 +272,14 @@ private fun VideoGrid(
                 }
             }
         }
-        if (state.videos.isEmpty() && state.section == HomeSection.Favourites) {
+        val emptyText = when (state.section) {
+            HomeSection.Recents -> R.string.home_no_recents
+            HomeSection.Favourites -> R.string.home_no_favourites
+            else -> null
+        }
+        if (state.videos.isEmpty() && emptyText != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.home_no_favourites), Modifier.padding(8.dp))
+                Text(stringResource(emptyText), Modifier.padding(8.dp))
             }
         } else if (state.videos.isEmpty() && sync.activity != null) {
             item(span = { GridItemSpan(maxLineSpan) }) { Loading() }

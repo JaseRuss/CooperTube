@@ -32,7 +32,9 @@ class WhitelistRepositoryTest {
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java,
         ).build()
-        repository = WhitelistRepository(db.channelDao(), db.videoDao(), db.gitHubWhitelistDao(), db.favouriteDao()) { time++ }
+        repository = WhitelistRepository(
+            db.channelDao(), db.videoDao(), db.gitHubWhitelistDao(), db.favouriteDao(), db.recentDao(),
+        ) { time++ }
     }
 
     @After
@@ -210,5 +212,33 @@ class WhitelistRepositoryTest {
         assertFalse(repository.isVideoAllowed("video"))
         repository.setChannelEnabled("channel", true)
         assertEquals(listOf("video"), favourites())
+    }
+
+    private suspend fun recents() = repository.recentVideos.first().map { it.videoId }
+
+    @Test
+    fun `recents show the one watched last first, each only once`() = runTest {
+        listOf("a", "b", "c").forEach { db.videoDao().upsert(video(it)) }
+        listOf("a", "b", "c", "a").forEach { repository.addRecent(it) }
+        assertEquals(listOf("a", "c", "b"), recents())
+    }
+
+    @Test
+    fun `only the last 15 videos stay in recents`() = runTest {
+        val ids = (1..20).map { "video$it" }
+        ids.forEach { db.videoDao().upsert(video(it)) }
+        ids.forEach { repository.addRecent(it) }
+        assertEquals(ids.takeLast(15).reversed(), recents())
+    }
+
+    @Test
+    fun `a recent video is hidden while its channel is off the whitelist`() = runTest {
+        db.channelDao().upsert(channel())
+        db.videoDao().insertSynced(listOf(video(source = VideoSource.CHANNEL_SYNC, channelId = "channel")))
+        repository.addRecent("video")
+        repository.setChannelEnabled("channel", false)
+        assertEquals(emptyList<String>(), recents())
+        repository.setChannelEnabled("channel", true)
+        assertEquals(listOf("video"), recents())
     }
 }

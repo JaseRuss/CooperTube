@@ -7,6 +7,8 @@ import com.jaseruss.coopertube.data.local.GitHubWhitelistDao
 import com.jaseruss.coopertube.data.local.GitHubWhitelistEntry
 import com.jaseruss.coopertube.data.local.PlayableChannel
 import com.jaseruss.coopertube.data.local.PlayableVideo
+import com.jaseruss.coopertube.data.local.RecentDao
+import com.jaseruss.coopertube.data.local.RecentVideo
 import com.jaseruss.coopertube.data.local.VideoDao
 import com.jaseruss.coopertube.data.local.VideoSource
 import com.jaseruss.coopertube.data.local.WhitelistType
@@ -32,6 +34,7 @@ class WhitelistRepository(
     private val videoDao: VideoDao,
     private val gitHubWhitelistDao: GitHubWhitelistDao,
     private val favouriteDao: FavouriteDao,
+    private val recentDao: RecentDao,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** Enabled channels from both lists. */
@@ -50,6 +53,11 @@ class WhitelistRepository(
 
     suspend fun setFavourite(videoId: String, isFavourite: Boolean) =
         if (isFavourite) favouriteDao.add(FavouriteVideo(videoId, now())) else favouriteDao.remove(videoId)
+
+    /** The last [MAX_RECENT] videos that were watched, newest first. */
+    val recentVideos: Flow<List<PlayableVideo>> = recentDao.observePlayable()
+
+    suspend fun addRecent(videoId: String) = recentDao.add(RecentVideo(videoId, now()), keep = MAX_RECENT)
 
     val channelRows: Flow<List<WhitelistRow>> = combine(
         channelDao.observeAll(),
@@ -144,5 +152,9 @@ class WhitelistRepository(
         val channel = channelDao.getChannel(channelId)
         if (channel != null && channel.enabled) return true
         return gitHubWhitelistDao.hasChannel(channelId)
+    }
+
+    companion object {
+        const val MAX_RECENT = 15
     }
 }
