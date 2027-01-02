@@ -25,7 +25,10 @@ data class SyncStatus(
     val channelErrors: List<String> = emptyList(),
 )
 
-/** Keeps the GitHub list and every whitelisted channel up to date, one run at a time. */
+/**
+ * Keeps the GitHub list and every whitelisted channel up to date, one run at a time. The list is checked on
+ * every run, but a channel is left alone for 24 hours after it has synced.
+ */
 class SyncManager(
     scope: CoroutineScope,
     private val settings: SettingsDataStore,
@@ -56,7 +59,7 @@ class SyncManager(
             val gitHubError = syncGitHub()
             _status.update { it.copy(gitHubError = gitHubError) }
 
-            val channels = repository.channels.first()
+            val channels = repository.channels.first().filter { channelSyncer.isDue(it.channelId) }
             // Every channel gets its latest videos before any of the slower full pulls start
             val needsPull = channels.filter { channel ->
                 _status.update { it.copy(activity = "Checking ${channel.title} for new videos") }

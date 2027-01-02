@@ -61,6 +61,8 @@ data class ChannelDetails(
     val thumbnailUrl: String?,
     /** Null until every video that can be reached has been saved. */
     val lastFullPullAt: Long?,
+    /** When everything the channel needed last succeeded. Null if that hasn't happened yet. */
+    val lastSyncedAt: Long? = null,
 )
 
 /** Being a favourite does not make a video playable, so one that leaves the whitelist is hidden, not lost. */

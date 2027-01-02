@@ -41,6 +41,8 @@ class ChannelSyncerTest {
     private var ownPlaylists = emptyList<String>()
     private val lookups = mutableListOf<String>()
     private var failLookupsAfter = Int.MAX_VALUE
+    private var time = 100L
+    private val day = 24 * 60 * 60 * 1_000L
 
     private lateinit var db: AppDatabase
     private lateinit var syncer: ChannelSyncer
@@ -68,7 +70,7 @@ class ChannelSyncerTest {
     @Before
     fun setUp() = runTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).build()
-        syncer = ChannelSyncer(metadata, playlistLoader, db.channelDao(), db.videoDao(), now = { 100 })
+        syncer = ChannelSyncer(metadata, playlistLoader, db.channelDao(), db.videoDao(), now = { time })
         db.gitHubWhitelistDao().replaceAll(listOf(GitHubWhitelistEntry(WhitelistType.CHANNEL, channelId, null)))
     }
 
@@ -222,6 +224,55 @@ class ChannelSyncerTest {
         latest = listOf(feedVideo("c", 60), feedVideo("b", 50))
         syncer.refresh(channelId)
         assertEquals(60L, db.videoDao().getVideo("c")?.publishedAt)
+    }
+
+    @Test
+    fun `a channel is left alone for 24 hours after a full pull`() = runTest {
+        list("UUboys", "a")
+        assertTrue(syncer.isDue(channelId))
+        assertTrue(syncer.refresh(channelId))
+        assertTrue(syncer.isDue(channelId))
+        syncer.pullAll(channelId)
+        assertFalse(syncer.isDue(channelId))
+        time += day - 1
+        assertFalse(syncer.isDue(channelId))
+        time += 1
+        assertTrue(syncer.isDue(channelId))
+    }
+
+    @Test
+    fun `a refresh that needs no pull starts another 24 hours`() = runTest {
+        list("UUboys", "a")
+        syncer.pullAll(channelId)
+        time += day
+        latest = listOf(feedVideo("a", 10))
+        assertFalse(syncer.refresh(channelId))
+        assertFalse(syncer.isDue(channelId))
+    }
+
+    @Test
+    fun `a sync that failed or was incomplete is tried again`() = runTest {
+        list("UUboys", "a")
+        failLookupsAfter = 0
+        try {
+            syncer.pullAll(channelId)
+            fail("The pull should have stopped")
+        } catch (_: IOException) {
+        }
+        assertTrue(syncer.isDue(channelId))
+
+        failLookupsAfter = Int.MAX_VALUE
+        lists["UUSHboys"] = PlaylistIds(emptyList(), isComplete = false)
+        syncer.pullAll(channelId)
+        assertTrue(syncer.isDue(channelId))
+    }
+
+    @Test
+    fun `a clock set back doesn't stop a channel from syncing`() = runTest {
+        list("UUboys", "a")
+        syncer.pullAll(channelId)
+        time = 50
+        assertTrue(syncer.isDue(channelId))
     }
 
     @Test

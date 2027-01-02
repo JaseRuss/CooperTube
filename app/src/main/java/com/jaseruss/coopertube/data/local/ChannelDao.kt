@@ -44,6 +44,9 @@ interface ChannelDao {
     @Query("SELECT * FROM channel_details WHERE channelId = :channelId")
     suspend fun getDetails(channelId: String): ChannelDetails?
 
+    @Query("UPDATE channel_details SET lastSyncedAt = :at WHERE channelId = :channelId")
+    suspend fun setLastSyncedAt(channelId: String, at: Long)
+
     @Upsert
     suspend fun upsertDetails(details: ChannelDetails)
 }

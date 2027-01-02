@@ -23,6 +23,13 @@ class ChannelSyncer(
     private val videoDao: VideoDao,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** False for 24 hours after a successful sync. A sync that failed or was cut short doesn't count. */
+    suspend fun isDue(channelId: String): Boolean {
+        val lastSyncedAt = channelDao.getDetails(channelId)?.lastSyncedAt ?: return true
+        // A time in the future means the device's clock was changed, and must not block syncing
+        return now() - lastSyncedAt !in 0 until SYNC_INTERVAL_MS
+    }
+
     /** Saves the channel's latest videos. Returns true if a full pull is needed as well. */
     suspend fun refresh(channelId: String): Boolean {
         val saved = videoDao.getIdsForChannel(channelId).toSet()
@@ -37,7 +44,9 @@ class ChannelSyncer(
         }
         // If none of them were known, there may be more new videos than the feed shows
         val missedSome = latestIds.isNotEmpty() && latestIds.none { it in saved }
-        return missedSome || channelDao.getDetails(channelId)?.lastFullPullAt == null
+        val needsPull = missedSome || channelDao.getDetails(channelId)?.lastFullPullAt == null
+        if (!needsPull) channelDao.setLastSyncedAt(channelId, now())
+        return needsPull
     }
 
     /**
@@ -64,8 +73,10 @@ class ChannelSyncer(
     suspend fun pullAll(channelId: String, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) {
         val channel = metadata.getChannel(channelId)
             ?: throw IOException("YouTube has no channel with the ID $channelId")
-        val earlierPull = channelDao.getDetails(channelId)?.lastFullPullAt
-        val details = ChannelDetails(channelId, channel.title, channel.thumbnailUrl, earlierPull)
+        val earlier = channelDao.getDetails(channelId)
+        val details = ChannelDetails(
+            channelId, channel.title, channel.thumbnailUrl, earlier?.lastFullPullAt, earlier?.lastSyncedAt,
+        )
         channelDao.upsertDetails(details)
 
         val automatic = AUTOMATIC_PLAYLISTS.map { it + channelId.removePrefix("UC") }
@@ -86,7 +97,7 @@ class ChannelSyncer(
         videoDao.setChannelOrder(videoIds)
 
         if (lists.values.all { it.isComplete }) {
-            channelDao.upsertDetails(details.copy(lastFullPullAt = now()))
+            channelDao.upsertDetails(details.copy(lastFullPullAt = now(), lastSyncedAt = now()))
         }
     }
 
@@ -120,6 +131,7 @@ class ChannelSyncer(
     companion object {
         /** Prefixes for all uploads, regular videos, Shorts and most popular. All but UU are undocumented. */
         val AUTOMATIC_PLAYLISTS = listOf("UU", "UULF", "UUSH", "UULP")
+        private const val SYNC_INTERVAL_MS = 24 * 60 * 60 * 1_000L
         private const val BATCH_SIZE = 25
         private const val FEED_SIZE = 15
         private const val PARALLEL_LOOKUPS = 5

@@ -50,6 +50,16 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun `an update from version 3 keeps channel details and lets the channel sync`() = runTest {
+        createVersion(3).use {
+            it.execSQL("INSERT INTO channel_details VALUES ('channel', 'Title', NULL, 5)")
+        }
+        val db = AppDatabase.create(context)
+        assertEquals(ChannelDetails("channel", "Title", null, 5, null), db.channelDao().getDetails("channel"))
+        db.close()
+    }
+
     /** Builds the database just as an older version of it did, from the schema saved back then. */
     private fun createVersion(number: Int): SQLiteDatabase {
         val schema = JSONObject(File("schemas/${AppDatabase::class.java.name}/$number.json").readText())

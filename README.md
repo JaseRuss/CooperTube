@@ -20,6 +20,7 @@ An Android YouTube player that only plays videos and channels on a whitelist. No
 - Lists the last 15 videos watched under Recents. That list is saved only on the device.
 - Keeps favourites. Tap the heart on a video to add it to the Favourites playlist, which is saved on the device.
 - Lets an adult add channels and videos by link or `@handle`, behind the PIN.
+- Checks each channel for new videos once a day. One that fails is tried again at the next sync.
 - Needs no YouTube account or API key.
 - Updates itself from this repo's releases.
 

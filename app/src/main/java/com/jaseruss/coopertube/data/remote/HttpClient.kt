@@ -12,8 +12,8 @@ import okhttp3.Request
 
 data class HttpResponse(val code: Int, val body: String)
 
-class HttpClient {
-    private val client = OkHttpClient.Builder()
+class HttpClient(builder: OkHttpClient.Builder = OkHttpClient.Builder()) {
+    private val client = builder
         .connectTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)
         .build()
