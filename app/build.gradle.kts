@@ -6,7 +6,7 @@ plugins {
 }
 
 // The only place to change for a new version. Its release on GitHub has to be tagged the same, as v0.2.0.
-val appVersion = (findProperty("appVersion") as String?) ?: "0.4.0"
+val appVersion = (findProperty("appVersion") as String?) ?: "0.5.0"
 val releasesUrl = (findProperty("releasesUrl") as String?)
     ?: "https://api.github.com/repos/JaseRuss/CooperTube/releases?per_page=20"
 
