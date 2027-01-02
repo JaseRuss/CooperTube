@@ -18,6 +18,7 @@ An Android YouTube player that only plays videos and channels on a whitelist. No
 - Plays the next video by itself, five seconds after one ends.
 - Goes full screen by itself once 5% of a video has played, except for Shorts.
 - Lists the last 15 videos watched under Recents. That list is saved only on the device.
+- Has six worlds to pick from: Space, Ocean, Dinosaurs, Bricks, Camping and Rainbow. Tap the paint palette on the home screen; no PIN is needed.
 - Hides a channel from Latest videos, with a switch on the channel's own page. Its videos can still be watched there.
 - Keeps favourites. Tap the heart on a video to add it to the Favourites playlist, which is saved on the device.
 - Lets an adult add channels and videos by link or `@handle`, behind the PIN.
@@ -72,6 +73,10 @@ When an update waits, the home screen says so, and an adult installs it from the
 Every update has to be signed with the same key as the installed app, or Android refuses it. That key is `.android/debug.keystore` in the home folder of the PC that built the first release, so keep a private copy of it.
 
 If a change at YouTube breaks the player, the place to fix it is `app/src/main/assets/player_guard.js`.
+
+## Font
+
+The pages a child uses are set in Fredoka, under the [SIL Open Font License](licenses/Fredoka-OFL.txt).
 
 ## Build
 

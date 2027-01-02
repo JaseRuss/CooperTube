@@ -72,6 +72,8 @@ import com.jaseruss.coopertube.data.local.PlayableVideo
 import com.jaseruss.coopertube.ui.components.FavouriteButton
 import com.jaseruss.coopertube.ui.components.VideoRow
 import com.jaseruss.coopertube.ui.components.thumbnailUrl
+import com.jaseruss.coopertube.ui.kid.LocalKidTheme
+import com.jaseruss.coopertube.ui.kid.Scene
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlaybackRate
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerError
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState
@@ -90,6 +92,8 @@ fun PlayerScreen(
     val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
     val isShort by viewModel.isShort.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize()) {
+        // Still, so that it takes neither attention nor power from the video
+        if (!isFullscreen) Scene(LocalKidTheme.current, Modifier.fillMaxSize(), isMoving = false)
         when (val current = page) {
             PlayerPage.Checking -> Unit
             PlayerPage.Blocked -> Message(stringResource(R.string.player_blocked), onBack)
@@ -188,21 +192,31 @@ private fun AllowedVideo(
 
 @Composable
 private fun VideoHeading(video: PlayableVideo?, isFavourite: Boolean, onSetFavourite: (Boolean) -> Unit) {
-    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                video?.title ?: stringResource(R.string.video_untitled),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            video?.channelTitle?.let {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.padding(8.dp),
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    it,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    video?.title ?: stringResource(R.string.video_untitled),
+                    style = MaterialTheme.typography.titleLarge,
                 )
+                video?.channelTitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            FavouriteButton(isFavourite, onSetFavourite)
         }
-        FavouriteButton(isFavourite, onSetFavourite)
     }
 }
 
@@ -213,14 +227,20 @@ private fun MoreVideos(
     onPlay: (videoId: String) -> Unit,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (heading != null) item { heading() }
         if (videos.isNotEmpty()) item {
-            Text(
-                stringResource(R.string.player_more),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(8.dp),
-            )
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primary) {
+                Text(
+                    stringResource(R.string.player_more),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
         }
         items(videos, key = { it.videoId }) { video ->
             VideoRow(video, onClick = { onPlay(video.videoId) })

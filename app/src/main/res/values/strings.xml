@@ -21,6 +21,15 @@
     <string name="home_manage">Manage whitelist</string>
     <string name="home_update_waiting">A CooperTube update is ready. An adult can install it from the whitelist page.</string>
     <string name="home_sync_problem">Some videos couldn\'t be updated. An adult can check the whitelist page for details.</string>
+    <string name="theme_button">Change the look</string>
+    <string name="theme_pick">Pick your world!</string>
+    <string name="theme_close">Close</string>
+    <string name="theme_space">Space</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_dinosaurs">Dinosaurs</string>
+    <string name="theme_bricks">Bricks</string>
+    <string name="theme_camping">Camping</string>
+    <string name="theme_rainbow">Rainbow</string>
     <string name="video_untitled">Untitled video</string>
 
     <string name="player_waiting">Can\'t reach YouTube. The video starts when the internet is back.</string>

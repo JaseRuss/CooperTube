@@ -21,6 +21,8 @@ data class AppSettings(
     val filterShorts: Boolean = false,
     /** Off only helps if a change at YouTube makes the guard break playback. */
     val usePlayerGuard: Boolean = true,
+    /** The name of the theme a child picked, or null before the first pick. */
+    val theme: String? = null,
 ) {
     companion object {
         const val DEFAULT_GITHUB_WHITELIST_URL =
@@ -42,6 +44,7 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
             autoPlayNextWhitelisted = prefs[AUTO_PLAY_NEXT] ?: false,
             filterShorts = prefs[FILTER_SHORTS] ?: false,
             usePlayerGuard = prefs[PLAYER_GUARD] ?: true,
+            theme = prefs[THEME],
         )
     }
 
@@ -75,6 +78,10 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PLAYER_GUARD] = enabled }
     }
 
+    suspend fun setTheme(name: String) {
+        dataStore.edit { it[THEME] = name }
+    }
+
     private companion object {
         val SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
         val PIN_HASH = stringPreferencesKey("pin_hash")
@@ -84,5 +91,6 @@ class SettingsDataStore(private val dataStore: DataStore<Preferences>) {
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next_whitelisted")
         val FILTER_SHORTS = booleanPreferencesKey("filter_shorts")
         val PLAYER_GUARD = booleanPreferencesKey("player_guard")
+        val THEME = stringPreferencesKey("theme")
     }
 }

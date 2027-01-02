@@ -31,4 +31,11 @@ class SettingsDataStoreTest {
         store.setGithubWhitelistUrl("  ")
         assertNull(store.settings.first().githubWhitelistUrl)
     }
+
+    @Test
+    fun `remembers the theme that was picked`() = runTest {
+        assertNull(store.settings.first().theme)
+        store.setTheme("OCEAN")
+        assertEquals("OCEAN", store.settings.first().theme)
+    }
 }
