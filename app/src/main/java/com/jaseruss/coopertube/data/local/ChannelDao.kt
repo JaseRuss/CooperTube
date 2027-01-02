@@ -1,6 +1,7 @@
 package com.jaseruss.coopertube.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -49,4 +50,13 @@ interface ChannelDao {
 
     @Upsert
     suspend fun upsertDetails(details: ChannelDetails)
+
+    @Query("SELECT channelId FROM channels_hidden_from_latest")
+    fun observeHiddenFromLatest(): Flow<List<String>>
+
+    @Upsert
+    suspend fun hideFromLatest(channel: ChannelHiddenFromLatest)
+
+    @Delete
+    suspend fun showInLatest(channel: ChannelHiddenFromLatest)
 }

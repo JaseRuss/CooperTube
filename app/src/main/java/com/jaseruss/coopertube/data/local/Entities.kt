@@ -65,6 +65,13 @@ data class ChannelDetails(
     val lastSyncedAt: Long? = null,
 )
 
+/**
+ * A channel whose videos are left out of the latest videos. They can still be watched from its own page. Kept
+ * apart from both lists, so it works for channels from either one.
+ */
+@Entity(tableName = "channels_hidden_from_latest")
+data class ChannelHiddenFromLatest(@PrimaryKey val channelId: String)
+
 /** Being a favourite does not make a video playable, so one that leaves the whitelist is hidden, not lost. */
 @Entity(tableName = "favourite_videos")
 data class FavouriteVideo(

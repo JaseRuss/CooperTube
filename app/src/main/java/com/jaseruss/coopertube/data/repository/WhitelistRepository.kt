@@ -1,6 +1,7 @@
 package com.jaseruss.coopertube.data.repository
 
 import com.jaseruss.coopertube.data.local.ChannelDao
+import com.jaseruss.coopertube.data.local.ChannelHiddenFromLatest
 import com.jaseruss.coopertube.data.local.FavouriteDao
 import com.jaseruss.coopertube.data.local.FavouriteVideo
 import com.jaseruss.coopertube.data.local.GitHubWhitelistDao
@@ -46,6 +47,14 @@ class WhitelistRepository(
         videoDao.observeChannel(channelId, limit)
 
     fun channelVideoCount(channelId: String): Flow<Int> = videoDao.observeChannelCount(channelId)
+
+    val idsHiddenFromLatest: Flow<Set<String>> = channelDao.observeHiddenFromLatest().map { it.toSet() }
+
+    /** Only changes what the latest videos list, never what may be watched. */
+    suspend fun setShownInLatest(channelId: String, isShown: Boolean) {
+        val channel = ChannelHiddenFromLatest(channelId)
+        if (isShown) channelDao.showInLatest(channel) else channelDao.hideFromLatest(channel)
+    }
 
     val favouriteIds: Flow<Set<String>> = favouriteDao.observeIds().map { it.toSet() }
 

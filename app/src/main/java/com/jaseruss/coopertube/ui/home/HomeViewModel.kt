@@ -38,6 +38,7 @@ data class HomeState(
     val favouriteIds: Set<String>,
     /** Only known for a single channel. */
     val videoCount: Int?,
+    val idsHiddenFromLatest: Set<String>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -57,8 +58,10 @@ class HomeViewModel(
     val state: StateFlow<HomeState?> = combine(repository.channels, request) { channels, request ->
         Triple(channels, current(request.section, channels), request.limit)
     }.flatMapLatest { (channels, section, limit) ->
-        combine(videos(section, limit), count(section), repository.favouriteIds) { videos, count, favouriteIds ->
-            HomeState(channels, section, videos, favouriteIds, count)
+        combine(
+            videos(section, limit), count(section), repository.favouriteIds, repository.idsHiddenFromLatest,
+        ) { videos, count, favouriteIds, hiddenIds ->
+            HomeState(channels, section, videos, favouriteIds, count, hiddenIds)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -72,6 +75,10 @@ class HomeViewModel(
 
     fun setFavourite(videoId: String, isFavourite: Boolean) {
         viewModelScope.launch { repository.setFavourite(videoId, isFavourite) }
+    }
+
+    fun setShownInLatest(channelId: String, isShown: Boolean) {
+        viewModelScope.launch { repository.setShownInLatest(channelId, isShown) }
     }
 
     fun refresh() = syncManager.sync()

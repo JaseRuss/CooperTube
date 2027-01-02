@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -34,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -125,12 +128,12 @@ private fun HomeContent(
         if (maxWidth >= 600.dp) {
             Row(Modifier.fillMaxSize()) {
                 ChannelPane(state, viewModel::select)
-                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, onPlay)
+                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, viewModel::setShownInLatest, onPlay)
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 ChannelChips(state, viewModel::select)
-                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, onPlay)
+                VideoGrid(state, sync, viewModel::loadMore, viewModel::setFavourite, viewModel::setShownInLatest, onPlay)
             }
         }
     }
@@ -233,6 +236,7 @@ private fun VideoGrid(
     sync: SyncStatus,
     onLoadMore: (shown: Int) -> Unit,
     onSetFavourite: (videoId: String, isFavourite: Boolean) -> Unit,
+    onSetShownInLatest: (channelId: String, isShown: Boolean) -> Unit,
     onPlay: (videoId: String) -> Unit,
 ) = key((state.section as? HomeSection.Channel)?.channel?.channelId ?: state.section) { // Each list starts from the top
     val gridState = rememberLazyGridState()
@@ -270,9 +274,16 @@ private fun VideoGrid(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                (state.section as? HomeSection.Channel)?.channel?.channelId?.let { channelId ->
+                    ShowInLatestSwitch(channelId !in state.idsHiddenFromLatest) { onSetShownInLatest(channelId, it) }
+                }
             }
         }
         val emptyText = when (state.section) {
+            // Without this the page would be blank, with no hint why
+            HomeSection.Latest -> R.string.home_all_hidden.takeIf {
+                state.channels.isNotEmpty() && state.channels.all { it.channelId in state.idsHiddenFromLatest }
+            }
             HomeSection.Recents -> R.string.home_no_recents
             HomeSection.Favourites -> R.string.home_no_favourites
             else -> null
@@ -292,6 +303,18 @@ private fun VideoGrid(
                 onClick = { onPlay(video.videoId) },
             )
         }
+    }
+}
+
+@Composable
+private fun ShowInLatestSwitch(isShown: Boolean, onSetShown: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.toggleable(value = isShown, role = Role.Switch, onValueChange = onSetShown),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.home_show_in_latest), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = isShown, onCheckedChange = null, modifier = Modifier.padding(vertical = 8.dp))
     }
 }
 

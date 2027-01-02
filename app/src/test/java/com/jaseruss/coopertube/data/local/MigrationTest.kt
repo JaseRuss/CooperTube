@@ -60,6 +60,17 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun `an update from version 4 keeps the sync time and hides no channel`() = runTest {
+        createVersion(4).use {
+            it.execSQL("INSERT INTO channel_details VALUES ('channel', 'Title', NULL, 5, 6)")
+        }
+        val db = AppDatabase.create(context)
+        assertEquals(6L, db.channelDao().getDetails("channel")?.lastSyncedAt)
+        assertEquals(emptyList<String>(), db.channelDao().observeHiddenFromLatest().first())
+        db.close()
+    }
+
     /** Builds the database just as an older version of it did, from the schema saved back then. */
     private fun createVersion(number: Int): SQLiteDatabase {
         val schema = JSONObject(File("schemas/${AppDatabase::class.java.name}/$number.json").readText())

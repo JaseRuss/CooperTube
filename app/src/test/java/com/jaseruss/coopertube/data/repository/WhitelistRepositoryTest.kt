@@ -178,6 +178,24 @@ class WhitelistRepositoryTest {
     }
 
     @Test
+    fun `a hidden channel leaves the latest videos but can still be watched`() = runTest {
+        gitHub(WhitelistType.CHANNEL to "hidden", WhitelistType.CHANNEL to "shown")
+        db.videoDao().upsert(video("a", VideoSource.CHANNEL_SYNC, "hidden").copy(publishedAt = 2))
+        db.videoDao().upsert(video("b", VideoSource.CHANNEL_SYNC, "shown").copy(publishedAt = 1))
+        db.videoDao().upsert(video("single"))
+        suspend fun latest() = repository.latestVideos(10).first().map { it.videoId }.toSet()
+
+        repository.setShownInLatest("hidden", false)
+        assertEquals(setOf("b", "single"), latest())
+        assertEquals(setOf("hidden"), repository.idsHiddenFromLatest.first())
+        assertEquals(listOf("a"), repository.channelVideos("hidden", 10).first().map { it.videoId })
+        assertTrue(repository.isVideoAllowed("a"))
+
+        repository.setShownInLatest("hidden", true)
+        assertEquals(setOf("a", "b", "single"), latest())
+    }
+
+    @Test
     fun `the whitelist page marks where each channel comes from`() = runTest {
         db.channelDao().upsert(channel("local", enabled = false))
         db.channelDao().upsert(channel("both"))

@@ -32,11 +32,12 @@ interface VideoDao {
     @Query("DELETE FROM whitelisted_videos WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
 
-    /** The newest videos across every channel, along with videos added one at a time. */
+    /** The newest videos across every channel that isn't hidden here, along with videos added one at a time. */
     @Query(
         """
         SELECT * FROM playable_videos
-        WHERE publishedAt IS NOT NULL OR channelId IS NULL OR source = 'MANUAL'
+        WHERE (publishedAt IS NOT NULL OR channelId IS NULL OR source = 'MANUAL')
+            AND (channelId IS NULL OR channelId NOT IN (SELECT channelId FROM channels_hidden_from_latest))
         ORDER BY COALESCE(publishedAt, addedAt) DESC LIMIT :limit
         """,
     )
